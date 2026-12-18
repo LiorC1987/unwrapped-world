@@ -9,10 +9,8 @@
 <meta property="og:description" content="A digital scratch map of everywhere you have been — from countries down to the street-food stall.">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml"><link rel="icon" href="icons/logo-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#050913"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Unwrapped"><meta property="og:image" content="https://unwrapped.world/icons/logo-512.png">
 <meta name="claude:search" content="Unwrapped World is a digital scratch map of the world on a spinning globe. Countries start covered in gold foil and you scratch them off to reveal colour, then pin the cities, restaurants, cafés and sights you visited, with optional dates, times, ratings and trips. It works like a travel journal and visited-countries tracker, with stats, badges, animated trip replays and data export.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css" rel="stylesheet">
+<link href="lib/fonts/fonts.css" rel="stylesheet">
+<link href="lib/maplibre-gl-5.24.1.css" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--sea:#0a2540;--space:#050913;--ink:#f4efe2;--mute:#9fb0c8;--panel:rgba(9,17,33,.9);--line:rgba(255,255,255,.1);--gold:#e2b857;--gold2:#a67c25;--pink:#ff5c8a;--sky:#8fd3ff;--f:'Outfit',system-ui,sans-serif;--d:'Unbounded','Outfit',sans-serif}
 *{box-sizing:border-box;min-width:0}
@@ -41,6 +39,9 @@ button{cursor:pointer;border:0;background:none}
 #labels{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
 #labels span{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font:600 11px/1.1 var(--f);color:#fff;text-shadow:0 0 3px #000,0 0 6px #000c;white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
 #labels span.v{font-weight:700;font-size:12px;color:#fffbe8}
+#labels span.y{font:700 12px/1.1 var(--f);color:#fff1b8;text-shadow:0 0 3px #0a2540,0 0 6px #0a2540,0 0 2px #000}
+#labels span.n{font-weight:500;font-size:10.5px;color:#eef3fb;opacity:.9;padding-left:9px}
+#labels span.n::before{content:'';position:absolute;left:2px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:#eef3fb;box-shadow:0 0 0 1px #0a2540}
 #labels span.c{font:700 12px/1.1 var(--f);color:#4a3208;text-shadow:0 0 3px #f6e2a6,0 0 6px #f6e2a6;letter-spacing:.02em}
 </style>
 <div id="labels" aria-hidden="true"></div>
@@ -315,9 +316,9 @@ details.more summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 </div>
 <div id="load"><div class="w"><h1>Unwrapped World</h1><p id="lMsg">Polishing the foil…</p><div class="bar"><i id="lBar"></i></div></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="lib/topojson-client-3.1.0.min.js"></script>
+<script src="lib/maplibre-gl-5.24.1.js"></script>
+<script src="lib/supabase-2.120.0.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -696,7 +697,23 @@ function drawLabels(){if(!map){return}
   if(z>=2.4)for(const cc of S.revealed)for(const code of S.rByCC.get(cc)||[]){const r=S.regions.get(code);if(!r.lp)r.lp=labelPoint(r.g);cand.push({name:r.name,lp:r.lp,k:vis.has(code)?'v':''})}
   const area=o=>(o.lp.bb[2]-o.lp.bb[0])*(o.lp.bb[3]-o.lp.bb[1]);
   cand.sort((a,b)=>((b.k==='v')-(a.k==='v'))||area(b)-area(a));
-  for(const o of cand){if(out.length>=110)break;if(!o.name||!o.lp||!o.lp.pt)continue;const[lon,lat]=o.lp.pt;
+  /* city names: your own cities always, other cities in scratched countries as you zoom in, biggest first */
+  const yc=[],nc=[],mine=S.stats?.D.cities||new Set();
+  for(const id of mine){const c=S.city.get(id);if(c)yc.push({name:c[1],pt:[c[4],c[5]],k:'y'})}
+  if(S.cities&&z>=3.5){if(!S.cByCC){S.cByCC=new Map();for(const c of S.cities){if(!S.cByCC.has(c[2]))S.cByCC.set(c[2],[]);S.cByCC.get(c[2]).push(c)}}
+    const minPop=2e6*Math.pow(3,-(z-3.5));let bb=null;try{const b=map.getBounds();bb=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]}catch(e){}
+    const inB=c=>!bb||z<5||(c[5]>=bb[1]&&c[5]<=bb[3]&&(bb[0]<=bb[2]?c[4]>=bb[0]&&c[4]<=bb[2]:c[4]>=bb[0]||c[4]<=bb[2]));
+    for(const cc of S.revealed)for(const c of S.cByCC.get(cc)||[]){if(c[3]<minPop)break;if(!mine.has(c[0])&&inB(c))nc.push({name:c[1],pt:[c[4],c[5]],k:'n',pop:c[3]})}
+    nc.sort((a,b)=>b.pop-a.pop);nc.length=Math.min(nc.length,300)}
+  const cv=cand.filter(o=>o.k==='v'),rest=cand.filter(o=>o.k!=='v');
+  const all=[...yc,...cv,...(z>=5?[...nc,...rest]:[...rest,...nc])];
+  for(const o of all){if(out.length>=140)break;if(!o.name)continue;
+    if(o.pt){const[lon,lat]=o.pt;const cs=Math.sin(ctr.lat*R)*Math.sin(lat*R)+Math.cos(ctr.lat*R)*Math.cos(lat*R)*Math.cos((lon-ctr.lng)*R);if(cs<.3)continue;
+      const p=map.project([lon,lat]);if(p.x<10||p.y<64||p.x>W-10||p.y>H-90)continue;
+      const tw=Math.min(160,o.name.length*(o.k==='y'?7.2:6.2)+(o.k==='y'?6:14)),x0=o.k==='y'?p.x+8:p.x-4;
+      const rect=[x0,p.y-8,x0+tw,p.y+8];if(placed.some(q=>rect[0]<q[2]&&rect[2]>q[0]&&rect[1]<q[3]&&rect[3]>q[1]))continue;
+      placed.push(rect);out.push([o,p]);continue}
+    if(!o.lp||!o.lp.pt)continue;const[lon,lat]=o.lp.pt;
     const cs=Math.sin(ctr.lat*R)*Math.sin(lat*R)+Math.cos(ctr.lat*R)*Math.cos(lat*R)*Math.cos((lon-ctr.lng)*R);if(cs<.3)continue;/* far side of the globe */
     const p=map.project([lon,lat]);if(p.x<10||p.y<64||p.x>W-10||p.y>H-90)continue;
     const b=o.lp.bb;if(b[2]-b[0]>180)continue;const a1=map.project([b[0],lat]),c1=map.project([b[2],lat]),d1=map.project([lon,b[1]]),e1=map.project([lon,b[3]]);
@@ -705,7 +722,7 @@ function drawLabels(){if(!map){return}
     const rect=[p.x-tw/2,p.y-8,p.x+tw/2,p.y+8];if(placed.some(q=>rect[0]<q[2]&&rect[2]>q[0]&&rect[1]<q[3]&&rect[3]>q[1]))continue;
     placed.push(rect);out.push([o,p])}
   while(pool.length<out.length){const e=document.createElement('span');LBL.appendChild(e);pool.push(e)}
-  pool.forEach((e,i)=>{const o=out[i];if(!o){e.style.display='none';return}e.style.display='';if(e.textContent!==o[0].name)e.textContent=o[0].name;e.className=o[0].k;e.style.transform=`translate(${o[1].x}px,${o[1].y}px) translate(-50%,-50%)`})}
+  pool.forEach((e,i)=>{const o=out[i];if(!o){e.style.display='none';return}e.style.display='';if(e.textContent!==o[0].name)e.textContent=o[0].name;e.className=o[0].k;e.style.transform=o[0].k==='y'?`translate(${o[1].x+8}px,${o[1].y}px) translate(0,-50%)`:o[0].k==='n'?`translate(${o[1].x-4}px,${o[1].y}px) translate(0,-50%)`:`translate(${o[1].x}px,${o[1].y}px) translate(-50%,-50%)`})}
 function addRegions(topo){
   const fc=topojson.feature(topo,topo.objects.regions);
   for(const f of fc.features){const pr=f.properties;if(!pr.name)pr.name='Other areas of '+cName(pr.cc);S.regions.set(pr.code,{code:pr.code,name:pr.name,cc:pr.cc,g:f.geometry,bb:bbox(f.geometry),k:key(pr.name)});if(!S.rByCC.has(pr.cc))S.rByCC.set(pr.cc,[]);S.rByCC.get(pr.cc).push(pr.code)}
@@ -1169,7 +1186,7 @@ function wireForm(){const d=$('#dlg');const on=(s,ev,fn)=>{const el=d.querySelec
   on('#fdel','click',()=>{const v=F.edit;closeForm();const p=v.place_id?S.places.get(v.place_id):null;const others=p?[...S.visits.values()].filter(x=>x.place_id===p.id&&x.id!==v.id).length:1;del('visits',v.id);if(p&&!others){del('places',p.id);closeCard()}toast('Removed '+visitLabel(v),()=>{if(p&&!others)put('places',p);put('visits',v)})});
 }
 function err(t){const e=$('#er');if(e){e.textContent=t;if(t)e.scrollIntoView({block:'nearest',behavior:RM?'auto':'smooth'})}}
-let exL;function needExifr(){if(window.exifr)return Promise.resolve();return exL||(exL=new Promise((r,j)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js';s.onload=r;s.onerror=()=>{exL=null;j(new Error('Couldn\'t load the photo reader'))};document.head.appendChild(s)}))}
+let exL;function needExifr(){if(window.exifr)return Promise.resolve();return exL||(exL=new Promise((r,j)=>{const s=document.createElement('script');s.src='lib/exifr-lite-7.1.3.js';s.onload=r;s.onerror=()=>{exL=null;j(new Error('Couldn\'t load the photo reader'))};document.head.appendChild(s)}))}
 function parseCoords(s){s=String(s||'').trim();const D='(-?\\d{1,3}(?:\\.\\d+)?)';const pats=[/!3d(-?\d+\.?\d*)!4d(-?\d+\.?\d*)/,/@(-?\d+\.?\d*),(-?\d+\.?\d*)/,/[?&](?:q|query|ll|sll|destination|daddr|coordinate|center)=(-?\d+\.?\d*)(?:,|%2C)\s*\+?(-?\d+\.?\d*)/i,/\/(?:search|place|dir)\/(-?\d+\.\d+),\+?\s*(-?\d+\.\d+)/,/#map=\d+(?:\.\d+)?\/(-?\d+\.\d+)\/(-?\d+\.\d+)/,/mlat=(-?\d+\.\d+)&mlon=(-?\d+\.\d+)/,/^(-?\d+\.?\d*)\s*[, ]\s*(-?\d+\.?\d*)$/,/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/];
   let m=null;for(const r of pats){m=s.match(r);if(m)break}
   let lat,lon;if(m){lat=+m[1];lon=+m[2]}else{const h=s.match(/(\d+(?:\.\d+)?)\s*°?\s*([NS])[\s,]+(\d+(?:\.\d+)?)\s*°?\s*([EW])/i);if(!h)return null;lat=+h[1]*(/s/i.test(h[2])?-1:1);lon=+h[3]*(/w/i.test(h[4])?-1:1)}

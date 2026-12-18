@@ -2,7 +2,7 @@
    Pages always come from the network first (so updates show at once), with the last
    copy as a fallback offline. The site's own data files are served from cache and
    refreshed in the background. Other sites (map tiles, sign-in, database) are never touched. */
-const CACHE = 'uw-v1';
+const CACHE = 'uw-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 
