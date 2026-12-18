@@ -563,7 +563,7 @@ function acctDialog(prefill){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.s
     <h3 class="th" style="margin-top:18px">Who can see your map</h3>
     <div class="rlist" id="shV" role="radiogroup" aria-label="Who can see your map">${[['private','Only me','Nobody else can open it.'],['link','Anyone with the link','A private link to send to friends. Turn it off or replace it any time.'],['public','Public','Anyone can open it at your own address.']].map(([k,l,dsc])=>`<label class="rl"><input type="radio" name="shv" value="${k}"><span class="nm"><span>${l}</span><small>${dsc}</small></span></label>`).join('')}</div>
     <div id="shX" class="hide"><label class="f" for="shN">Your name on the map</label><input class="in" id="shN" maxlength="40" placeholder="e.g. Lior">
-    <div id="shUw" class="hide"><label class="f" for="shU">Your address <span style="font-weight:400">(unique, only you have it)</span></label><div style="display:flex;align-items:center;gap:6px"><span class="note" style="margin:0;white-space:nowrap">unwrapped.world/?u=</span><input class="in" style="flex:1;min-width:0;width:auto" id="shU" maxlength="30" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
+    <div id="shUw" class="hide"><label class="f" for="shU">Your address <span style="font-weight:400">(unique, only you have it)</span></label><div style="display:flex;align-items:center;gap:6px"><span class="note" style="margin:0;white-space:nowrap">unwrapped.world/?u=</span><input class="in" style="flex:1;min-width:0;width:auto" id="shU" maxlength="30" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="note" id="shUs" aria-live="polite" style="min-height:18px"></div></div>
     <div id="shL" class="pick" style="margin-top:12px;flex-wrap:wrap"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="shLink"></span><button class="lnk" id="shCopy">Copy link</button><button class="lnk" id="shNew" style="color:var(--mute)">Replace link</button></div>
     <label class="rl" id="shLw" style="margin-top:10px"><input type="checkbox" id="shListed"><span class="nm"><span>Show my map in Explore</span><small>Strangers can find it while browsing maps</small></span></label>
     <p class="note" id="shNote"></p></div>
@@ -574,9 +574,20 @@ function acctDialog(prefill){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.s
     const cur=()=>radios.find(r=>r.checked)?.value||'private';
     const linkFor=()=>cur()==='public'&&$('#shU').value.trim()?homeUrl()+'?u='+$('#shU').value.trim().toLowerCase():prof.share_token?homeUrl()+'?s='+prof.share_token:'';
     const sync2=()=>{const v=cur();$('#shLw').classList.toggle('hide',v!=='public');$('#shNote').textContent=v==='public'?'Visitors see your countries, regions, cities, places and trips, without any dates. Notes and ratings stay private.':'People with the link see your countries, regions, cities, places, trips and dates. Notes and ratings stay private.';$('#shX').classList.toggle('hide',v==='private');$('#shUw').classList.toggle('hide',v!=='public');$('#shNew').classList.toggle('hide',v!=='link');$('#shLink').textContent=linkFor()||'Save to get your link'};
-    radios.forEach(r=>r.onchange=sync2);$('#shU').oninput=()=>{$('#shU').value=$('#shU').value.toLowerCase().replace(/[^a-z0-9_]/g,'');sync2();$('#er').textContent=prof.username&&prof.visibility==='public'&&$('#shU').value!==prof.username?'Changing your address means the old one ('+prof.username+') stops working, and someone else could take it.':''};
+    let ckT=null,ckN=0;
+    const showCk=(st,sug)=>{const el=$('#shUs');if(!el)return;
+      if(st==='own'){el.innerHTML='<span style="color:#5ed47a">✓ This is your address</span>';return}
+      if(st==='ok'){el.innerHTML='<span style="color:#5ed47a">✓ Available</span>';return}
+      if(st==='invalid'){el.textContent='Use 3–30 lowercase letters, numbers or _';return}
+      if(st==='not_allowed'){el.innerHTML='<span style="color:#ff9b9b">That name isn\'t allowed. Please choose another.</span>';return}
+      if(st==='taken'){el.innerHTML='<span style="color:#ff9b9b">Taken.</span>'+(sug&&sug.length?' Try: '+sug.map(x=>`<button type="button" class="lnk" data-sug="${h(x)}" style="padding:2px 4px;min-height:28px">${h(x)}</button>`).join(' '):'');
+        el.querySelectorAll('[data-sug]').forEach(b=>b.onclick=()=>{$('#shU').value=b.dataset.sug;$('#shU').dispatchEvent(new Event('input'))});return}
+      el.textContent=''};
+    const checkName=()=>{clearTimeout(ckT);const v=$('#shU').value;if(!v){showCk('');return}if(v===prof.username){showCk('own');return}if(!/^[a-z0-9_]{3,30}$/.test(v)){showCk('invalid');return}
+      $('#shUs').textContent='Checking…';const my=++ckN;ckT=setTimeout(async()=>{const{data,error}=await S.sb.rpc('check_username',{p_name:v});if(my!==ckN)return;if(error||!data){showCk('');return}showCk(data.status,data.suggestions)},400)};
+    radios.forEach(r=>r.onchange=sync2);$('#shU').oninput=()=>{$('#shU').value=$('#shU').value.toLowerCase().replace(/[^a-z0-9_]/g,'');sync2();checkName();$('#er').textContent=prof.username&&prof.visibility==='public'&&$('#shU').value!==prof.username?'Changing your address means the old one ('+prof.username+') stops working, and someone else could take it.':''};
     S.sb.from('profiles').select('display_name,username,visibility,share_token,listed').eq('id',u.id).maybeSingle().then(({data})=>{if(data)prof={...prof,...data,display_name:data.display_name||'',username:data.username||''};
-      (radios.find(r=>r.value===prof.visibility)||radios[0]).checked=true;$('#shN').value=prof.display_name;$('#shU').value=prof.username;$('#shListed').checked=!!prof.listed;sync2()});
+      (radios.find(r=>r.value===prof.visibility)||radios[0]).checked=true;$('#shN').value=prof.display_name;$('#shU').value=prof.username;$('#shListed').checked=!!prof.listed;sync2();if(prof.username)showCk('own')});
     $('#shCopy').onclick=async()=>{const l=linkFor();if(!l)return;try{await navigator.clipboard.writeText(l);toast('Link copied')}catch(e){toast('Copy was blocked: select the link and copy it')}};
     $('#shNew').onclick=async()=>{const{data,error}=await S.sb.rpc('new_share_token');if(error){$('#er').textContent='Couldn\'t replace the link: '+error.message;return}prof.share_token=data;sync2();toast('New link made. The old one no longer works')};
     $('#fx0').onclick=()=>$('#ov').classList.add('hide');
@@ -585,7 +596,7 @@ function acctDialog(prefill){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.s
       const b=$('#fc');b.disabled=true;b.textContent='Saving…';
       const{error}=await S.sb.from('profiles').update({visibility:v,display_name:nm||null,username:v==='public'?un:(prof.username||null),listed:v==='public'&&$('#shListed').checked}).eq('id',u.id);
       b.disabled=false;b.textContent='Save';
-      if(error){$('#er').textContent=/duplicate|unique/i.test(error.message)?'That address is taken. Try another.':'Couldn\'t save: '+error.message;return}
+      if(error){if(/duplicate|unique/i.test(error.message)){$('#er').textContent='That address is taken. Try another.';checkName()}else $('#er').textContent=/allowed|characters/i.test(error.message)?error.message:'Couldn\'t save: '+error.message;return}
       prof={...prof,visibility:v,display_name:nm,username:v==='public'?un:prof.username};
       $('#ov').classList.add('hide');toast(v==='private'?'Your map is private':v==='link'?'Saved. Anyone with your link can view your map':$('#shListed').checked?'Saved. Your map is public and listed in Explore':'Saved. Your map is public')};
     $('#aOut').onclick=async()=>{await S.sb.auth.signOut();$('#ov').classList.add('hide');closeCard();toast('Signed out — your map stays safe in your account')};return}
