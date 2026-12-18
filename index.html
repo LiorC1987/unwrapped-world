@@ -745,7 +745,7 @@ function renderPanel(){const pb=$('#pb');
     if(!groups.length)html+=`<p class="empty">Nothing yet. Scratch a country or add your first place.</p>`;
     for(const g of groups){
       const items=[];const seen=new Set();
-      for(const v of g.vs.slice().sort(sortV)){if(v.level==='country')continue;const kk=v.place_id||(v.level==='region'?'r'+v.region:'c'+v.city_id);if(seen.has(kk))continue;seen.add(kk);items.push(v)}
+      const LR={city:0,place:1,region:2};for(const v of g.vs.slice().sort((a,b)=>(LR[a.level]??3)-(LR[b.level]??3)||sortV(a,b))){if(v.level==='country')continue;const kk=v.place_id||(v.level==='region'?'r'+v.region:'c'+v.city_id);if(seen.has(kk))continue;seen.add(kk);items.push(v)}
       const match=!qq||norm(cName(g.iso)).includes(qq)||items.some(v=>norm(visitLabel(v)).includes(qq));if(!match)continue;
       const its=items.filter(v=>!qq||norm(cName(g.iso)).includes(qq)||norm(visitLabel(v)).includes(qq));
       html+=`<div class="ctry"><button data-c="${h(g.iso)}"><span class="sw" style="background:${colOf(g.iso)}"></span><span class="n">${h(cName(g.iso))}</span><span class="c">${items.length?items.length+(items.length===1?' entry':' entries'):'scratched'}</span></button>`;
