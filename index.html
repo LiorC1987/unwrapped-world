@@ -133,7 +133,7 @@ body.ro #bScratch,body.ro #bAdd,body.ro #bAcct,body.ro #welcome,body.ro #tpill,b
 <div class="tpill hide" id="tpill" role="status"><span class="sw"></span><span>Adding to <b id="tpT"></b></span><button id="tpO">Open</button><button id="tpX" aria-label="Stop adding to this trip">Done</button></div>
 
 <style>
-.msr{position:fixed;top:62px;left:12px;z-index:11;width:min(320px,calc(100vw - 24px))}
+.msr{position:fixed;top:62px;left:12px;z-index:11;width:min(480px,calc(100vw - 24px))}
 .msr .srch{background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%239fb0c8' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M12.5 12.5L17 17'/%3E%3C/svg%3E") no-repeat 14px center;padding-left:42px;backdrop-filter:blur(10px)}
 .drop{background:#0c1628;border:1px solid var(--line);border-radius:14px;padding:4px;margin-top:6px;box-shadow:0 14px 40px #000a}
 .res .ty{font-size:11px;font-weight:700;color:var(--gold);margin-right:8px}
@@ -345,7 +345,24 @@ const REV=['#ff6b6b','#2ec4b6','#ffd23f','#8e6cff','#9bd84a','#ff5fa2','#4cc9f0'
 const TRIPC=['#ff5c8a','#4cc9f0','#ffd23f','#5ed47a','#b06cff','#ff9f1c'];
 const CONTS=['Africa','Asia','Europe','North America','South America','Oceania'];
 const hash=s=>{let x=0;for(const c of s)x=(x*31+c.charCodeAt(0))|0;return Math.abs(x)};
-const colOf=iso=>REV[hash(iso||'?')%REV.length];
+/* colours: neighbouring countries never share one. Each country keeps its hashed colour unless an
+   already-coloured neighbour has it; then it takes the least-used colour none of its neighbours has.
+   Countries are visited from most to fewest neighbours (ties by ISO code), so the result is stable. */
+let COLS=null;
+const colOf=iso=>(COLS&&COLS[iso])||REV[hash(iso||'?')%REV.length];
+function neighbourColours(topo){
+  const g=topo.objects.countries.geometries,nb=topojson.neighbors(g);
+  const iso=g.map((x,i)=>(x.properties&&x.properties.iso)||'_'+i);
+  const pick=new Array(g.length).fill(-1),used=REV.map(()=>0);
+  const order=g.map((_,i)=>i).sort((a,b)=>nb[b].length-nb[a].length||(iso[a]<iso[b]?-1:1));
+  for(const i of order){
+    const taken=new Set(nb[i].map(j=>pick[j]).filter(c=>c>=0));
+    let c=hash(iso[i])%REV.length;
+    if(taken.has(c)){const free=REV.map((_,k)=>k).filter(k=>!taken.has(k));if(free.length)c=free.sort((a,b)=>used[a]-used[b]||a-b)[0]}
+    pick[i]=c;used[c]++;
+  }
+  const out={};iso.forEach((k,i)=>{if(!(k in out))out[k]=REV[pick[i]]});return out;
+}
 
 const S={pend:new Set(),regions:new Map(),rByCC:new Map(),rState:new Map(),meta:new Map(),feats:[],cities:[],city:new Map(),places:new Map(),visits:new Map(),trips:new Map(),revealed:new Set(),mode:'browse',store:null,dl:null};
 
@@ -633,6 +650,7 @@ function foilImage(){const n=128,c=document.createElement('canvas');c.width=c.he
   return im}
 const outline=g=>({type:'MultiLineString',coordinates:(g.type==='Polygon'?[g.coordinates]:g.coordinates).flat()});
 function initMap(topo){
+  try{COLS=neighbourColours(topo)}catch(e){COLS=null}
   const fc=topojson.feature(topo,topo.objects.countries);
   fc.features.forEach((f,i)=>{if(!f.properties.iso)f.properties.iso='_'+i;f.properties.col=colOf(f.properties.iso);f.bb=bbox(f.geometry)});
   S.feats=fc.features.filter(f=>f.properties.iso[0]!=='_');
