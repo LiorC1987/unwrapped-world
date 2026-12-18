@@ -114,7 +114,7 @@ button{cursor:pointer;border:0;background:none}
 .sbtn svg{width:18px;height:18px}.sbtn[aria-pressed=true]{background:linear-gradient(135deg,#f6d98a,#c8952f);color:#2a1a00;border-color:transparent}
 .scred{margin:0;font-size:11px;color:var(--mute);background:#050913b3;padding:2px 8px;border-radius:6px}.scred a{color:var(--mute)}
 @media(max-width:720px){.sbox{right:10px;bottom:84px}.sbtn span{display:none}.sbtn{padding:0 11px}}
-.vpill a{min-height:34px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;font-weight:600;font-size:13px;background:var(--gold);color:#2a1a00;text-decoration:none;flex:none}.vro{color:var(--mute)}
+.vpill a{min-height:34px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;font-weight:600;font-size:13px;background:var(--gold);color:#2a1a00;text-decoration:none;flex:none}.vro{color:var(--mute)}.vpill a.vrep{background:transparent;color:var(--mute);padding:0 8px}
 body.ro #bScratch,body.ro #bAdd,body.ro #bAcct,body.ro #welcome,body.ro #tpill,body.ro #banner,body.ro .tab[data-t=data],body.ro #sc,body.ro #ap,body.ro #cr2,body.ro #un,body.ro #bh,body.ro #av,body.ro #dp,body.ro [data-ev],body.ro [data-dv],body.ro #tAdd,body.ro #tEd,body.ro #tAct,body.ro #tDel,body.ro #nt,body.ro #pick,body.ro .tact,body.ro .sx,body.ro [data-rm]{display:none!important}
 @media(min-width:721px){.tpill{top:70px}}
 .db{white-space:nowrap}
@@ -129,7 +129,7 @@ body.ro #bScratch,body.ro #bAdd,body.ro #bAcct,body.ro #welcome,body.ro #tpill,b
 </nav>
 <div class="hint hide" id="hint"></div>
 <div class="sbox hide" id="sbox"><button class="sbtn" id="bStreets" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21L9 3M19 21L15 3M12 6v2M12 11v2M12 16v2"/></svg><span>Streets</span></button><p class="scred hide" id="scred"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></p></div>
-<div class="tpill vpill hide" id="vpill" role="status"><span class="sw" style="background:var(--gold)"></span><span><b id="vpT"></b> <span class="vro">· view only</span></span><a href="./" id="vpH">Make your own</a></div>
+<div class="tpill vpill hide" id="vpill" role="status"><span class="sw" style="background:var(--gold)"></span><span><b id="vpT"></b> <span class="vro">· view only</span></span><a href="./" id="vpH">Make your own</a><a class="vrep hide" id="vpR" href="#">Report</a></div>
 <div class="tpill hide" id="tpill" role="status"><span class="sw"></span><span>Adding to <b id="tpT"></b></span><button id="tpO">Open</button><button id="tpX" aria-label="Stop adding to this trip">Done</button></div>
 
 <style>
@@ -140,12 +140,16 @@ body.ro #bScratch,body.ro #bAdd,body.ro #bAcct,body.ro #welcome,body.ro #tpill,b
 .sr{display:flex;gap:8px}.sr .srch{flex:1;min-width:0}
 .hb{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 14px 0 11px;border-radius:12px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);font-weight:600;font-size:14px;color:var(--gold);transition:background .2s}
 .hb svg{width:19px;height:19px}
+#bExplore.hide{display:none}@media(max-width:520px){.hb .xl{display:none}#bExplore{padding:0 12px}}
+.xgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:10px}
+.xcard{display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#ffffff08;min-height:44px}.xcard:hover{background:#ffffff12;border-color:#e2b85766}
+.xcard b{font-size:16px}.xcard .s{color:var(--mute);font-size:13px}.xcard .c{font-size:13px;color:#c9d3e4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gmenu{position:absolute;right:0;width:min(300px,calc(100vw - 24px));display:grid;gap:2px;z-index:2}
 .msr{position:fixed}.gmenu button{text-align:left;padding:10px 12px;border-radius:10px;display:flex;flex-direction:column;gap:2px}
 .gmenu button:hover,.gmenu button:focus-visible{background:#ffffff14}.gmenu small{color:var(--mute);font-size:12.5px}
 .hb:hover{background:#16233d}
 </style>
-<div class="msr"><div class="sr"><input class="srch" id="ws" placeholder="Search a country or city" autocomplete="off" aria-label="Search the world"><button class="hb" id="bHelp" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Guide</span></button></div><div class="res drop hide" id="wr"></div>
+<div class="msr"><div class="sr"><input class="srch" id="ws" placeholder="Search a country or city" autocomplete="off" aria-label="Search the world"><button class="hb" id="bHelp" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Guide</span></button><button class="hb" id="bExplore" aria-label="Explore maps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span class="xl">Explore</span></button></div><div class="res drop hide" id="wr"></div>
 <div class="gmenu drop hide" id="gMenu"><button data-g="map"><b>Marking your map</b><small>Regular and scratch mode, regions, adding places · 6 steps</small></button><button data-g="journal"><b>Using your Journal</b><small>Places, visits, trips, stats and your data · 6 steps</small></button></div></div>
 
 <style>
@@ -469,6 +473,20 @@ async function initStore(){
       else if(!u&&S.store?.kind==='sb')useDevice()});
   }else useDevice();
 }
+/* ---------- Explore: random public maps whose owners chose to be listed ---------- */
+async function exploreDialog(){const dl=$('#dlg');let list=[];
+  dl.innerHTML=`<div class="dh"><h2 id="dT">Explore maps</h2><button class="x" aria-label="Close" id="fx0">✕</button></div><div class="dbd"><p class="note" style="margin-top:0">Maps people chose to share. Tap one to look around, then come back here to see more.</p><div id="xg" class="xgrid"><p class="note">Loading…</p></div></div><div class="df"><button class="btn" id="xS">Shuffle</button><span style="flex:1"></span><button class="btn gd" id="xR">Surprise me</button></div>`;
+  $('#ov').classList.remove('hide');$('#fx0').onclick=()=>$('#ov').classList.add('hide');
+  const go=u=>{location.href=homeUrl()+'?u='+encodeURIComponent(u)};
+  const load=async()=>{$('#xg').innerHTML='<p class="note">Loading…</p>';let r=null;try{r=await S.sb.rpc('explore_maps',{p_limit:24})}catch(e){}
+    if(!r||r.error){$('#xg').innerHTML='<p class="note">Explore isn\'t available right now. Try again in a little while.</p>';return}
+    list=(r.data||[]).filter(m=>m.username!==S.view?.username);
+    if(!list.length){$('#xg').innerHTML=`<p class="empty" style="grid-column:1/-1">Nobody has listed a map yet. Sign in, make your map public and switch on "Show my map in Explore" to be the first.</p>`;$('#xS').disabled=$('#xR').disabled=true;return}
+    $('#xg').innerHTML=list.map((m,i)=>{const cs=(m.countries||[]).filter(c=>S.meta.has(c)).map(cName).sort();const nc=cs.length;
+      return `<button class="xcard" data-x="${i}"><b>${h(m.name)}</b><span class="s">@${h(m.username)} · ${nc} ${nc===1?'country':'countries'}${m.places?` · ${m.places} ${m.places===1?'place':'places'}`:''}</span><span class="c">${h(cs.slice(0,4).join(', '))}${nc>4?` +${nc-4}`:''}</span></button>`}).join('');
+    $('#xg').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>go(list[+b.dataset.x].username))};
+  $('#xS').onclick=load;$('#xR').onclick=()=>{if(list.length)go(list[Math.floor(Math.random()*list.length)].username)};
+  load()}
 /* ---------- someone else's shared map: ?s=<link code> or ?u=<username>, view only ---------- */
 const SHARE=(()=>{try{const q=new URLSearchParams(location.search),t=q.get('s'),u=q.get('u');
   if(t&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t))return{token:t};if(u&&/^[a-z0-9_]{3,30}$/i.test(u))return{user:u.toLowerCase()}}catch(e){}return null})();
@@ -479,7 +497,7 @@ async function viewShared(){document.body.classList.add('ro');let d=null;
   try{const r=await S.sb.rpc('get_shared_map',{p_token:SHARE.token||null,p_username:SHARE.user||null});if(!r.error)d=r.data}catch(e){}
   const pl=$('#vpill');
   if(!d){S.view={name:''};S.store=viewStore(null,'this');pl.querySelector('#vpT').textContent='This map is private, or its link was changed';}
-  else{const nm=d.owner?.name||'Someone';S.view={name:nm};S.store=viewStore(d,nm);pl.querySelector('#vpT').textContent=nm+'\'s map';document.title=nm+'\'s map · Unwrapped World'}
+  else{const nm=d.owner?.name||'Someone';S.view={name:nm,username:d.owner?.username||null};S.store=viewStore(d,nm);pl.querySelector('#vpT').textContent=nm+'\'s map';if(d.owner?.username){const r=$('#vpR');r.href='mailto:hello@unwrapped.world?subject='+encodeURIComponent('Report map: '+d.owner.username)+'&body='+encodeURIComponent('Map: '+homeUrl()+'?u='+d.owner.username+'\n\nWhat is wrong:\n');r.classList.remove('hide')}document.title=nm+'\'s map · Unwrapped World'}
   pl.classList.remove('hide');
   S.onReady=()=>{S.onReady=null;const vs=[...S.visits.values()].sort(sortV);const last=vs.filter(v=>v.date).pop()||vs[0];if(last&&map)setTimeout(()=>fly(last.country),400)};
   startStore()}
@@ -547,28 +565,29 @@ function acctDialog(prefill){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.s
     <div id="shX" class="hide"><label class="f" for="shN">Your name on the map</label><input class="in" id="shN" maxlength="40" placeholder="e.g. Lior">
     <div id="shUw" class="hide"><label class="f" for="shU">Your address</label><div style="display:flex;align-items:center;gap:6px"><span class="note" style="margin:0;white-space:nowrap">unwrapped.world/?u=</span><input class="in" style="flex:1;min-width:0;width:auto" id="shU" maxlength="30" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
     <div id="shL" class="pick" style="margin-top:12px;flex-wrap:wrap"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="shLink"></span><button class="lnk" id="shCopy">Copy link</button><button class="lnk" id="shNew" style="color:var(--mute)">Replace link</button></div>
-    <p class="note">People who open it see your countries, regions, cities, places, dates and trips. Your notes and ratings stay private.</p></div>
+    <label class="rl" id="shLw" style="margin-top:10px"><input type="checkbox" id="shListed"><span class="nm"><span>Show my map in Explore</span><small>Strangers can find it while browsing maps</small></span></label>
+    <p class="note" id="shNote"></p></div>
     <div class="err" id="er"></div></div><div class="df"><button class="btn dg" id="aOut">Sign out</button><span style="flex:1"></span><button class="btn p" id="fc">Save</button></div>`;
     $('#aEm').textContent=u.email||'';$('#ov').classList.remove('hide');
     let prof={visibility:'private',display_name:'',username:'',share_token:''};
     const radios=[...document.querySelectorAll('input[name=shv]')];
     const cur=()=>radios.find(r=>r.checked)?.value||'private';
     const linkFor=()=>cur()==='public'&&$('#shU').value.trim()?homeUrl()+'?u='+$('#shU').value.trim().toLowerCase():prof.share_token?homeUrl()+'?s='+prof.share_token:'';
-    const sync2=()=>{const v=cur();$('#shX').classList.toggle('hide',v==='private');$('#shUw').classList.toggle('hide',v!=='public');$('#shNew').classList.toggle('hide',v!=='link');$('#shLink').textContent=linkFor()||'Save to get your link'};
+    const sync2=()=>{const v=cur();$('#shLw').classList.toggle('hide',v!=='public');$('#shNote').textContent=v==='public'?'Visitors see your countries, regions, cities, places and trips, without any dates. Notes and ratings stay private.':'People with the link see your countries, regions, cities, places, trips and dates. Notes and ratings stay private.';$('#shX').classList.toggle('hide',v==='private');$('#shUw').classList.toggle('hide',v!=='public');$('#shNew').classList.toggle('hide',v!=='link');$('#shLink').textContent=linkFor()||'Save to get your link'};
     radios.forEach(r=>r.onchange=sync2);$('#shU').oninput=()=>{$('#shU').value=$('#shU').value.toLowerCase().replace(/[^a-z0-9_]/g,'');sync2()};
-    S.sb.from('profiles').select('display_name,username,visibility,share_token').eq('id',u.id).maybeSingle().then(({data})=>{if(data)prof={...prof,...data,display_name:data.display_name||'',username:data.username||''};
-      (radios.find(r=>r.value===prof.visibility)||radios[0]).checked=true;$('#shN').value=prof.display_name;$('#shU').value=prof.username;sync2()});
+    S.sb.from('profiles').select('display_name,username,visibility,share_token,listed').eq('id',u.id).maybeSingle().then(({data})=>{if(data)prof={...prof,...data,display_name:data.display_name||'',username:data.username||''};
+      (radios.find(r=>r.value===prof.visibility)||radios[0]).checked=true;$('#shN').value=prof.display_name;$('#shU').value=prof.username;$('#shListed').checked=!!prof.listed;sync2()});
     $('#shCopy').onclick=async()=>{const l=linkFor();if(!l)return;try{await navigator.clipboard.writeText(l);toast('Link copied')}catch(e){toast('Copy was blocked: select the link and copy it')}};
     $('#shNew').onclick=async()=>{const{data,error}=await S.sb.rpc('new_share_token');if(error){$('#er').textContent='Couldn\'t replace the link: '+error.message;return}prof.share_token=data;sync2();toast('New link made. The old one no longer works')};
     $('#fx0').onclick=()=>$('#ov').classList.add('hide');
     $('#fc').onclick=async()=>{const v=cur(),nm=$('#shN').value.trim().slice(0,40),un=$('#shU').value.trim().toLowerCase();$('#er').textContent='';
       if(v==='public'&&!/^[a-z0-9_]{3,30}$/.test(un)){$('#er').textContent='Pick an address of 3–30 letters, numbers or _.';return}
       const b=$('#fc');b.disabled=true;b.textContent='Saving…';
-      const{error}=await S.sb.from('profiles').update({visibility:v,display_name:nm||null,username:v==='public'?un:(prof.username||null)}).eq('id',u.id);
+      const{error}=await S.sb.from('profiles').update({visibility:v,display_name:nm||null,username:v==='public'?un:(prof.username||null),listed:v==='public'&&$('#shListed').checked}).eq('id',u.id);
       b.disabled=false;b.textContent='Save';
       if(error){$('#er').textContent=/duplicate|unique/i.test(error.message)?'That address is taken. Try another.':'Couldn\'t save: '+error.message;return}
       prof={...prof,visibility:v,display_name:nm,username:v==='public'?un:prof.username};
-      $('#ov').classList.add('hide');toast(v==='private'?'Your map is private':v==='link'?'Saved. Anyone with your link can view your map':'Saved. Your map is public')};
+      $('#ov').classList.add('hide');toast(v==='private'?'Your map is private':v==='link'?'Saved. Anyone with your link can view your map':$('#shListed').checked?'Saved. Your map is public and listed in Explore':'Saved. Your map is public')};
     $('#aOut').onclick=async()=>{await S.sb.auth.signOut();$('#ov').classList.add('hide');closeCard();toast('Signed out — your map stays safe in your account')};return}
   dl.innerHTML=`<div class="dh"><h2 id="dT">Keep your map in your account</h2><button class="x" aria-label="Close" id="fx0">✕</button></div>
   <div class="dbd"><p style="margin:0 0 6px">Sign in to save your map and see it on every device. No password needed.</p>
@@ -1514,6 +1533,8 @@ $('#gd').addEventListener('click',e=>{if(e.target.id==='gd')closeGuide()});
 /* first visit on this device with an empty map: show the tour once */
 var gAuto=false;function maybeGuide(){if(gAuto||S.view)return;gAuto=true;let seen=false;try{seen=!!localStorage.getItem('uw-guide-seen')}catch(e){seen=true}
   if(!seen&&!S.visits.size)setTimeout(()=>{if($('#ov').classList.contains('hide')&&S.mode==='browse')openGuide('map',0)},700)}
+{const ws=$('#ws'),ph=()=>{ws.placeholder=innerWidth<=520?'Search':'Search a country or city'};ph();addEventListener('resize',ph)}
+if(!STREETS_OK)$('#bExplore').classList.add('hide');$('#bExplore').onclick=()=>{if(S.sb)exploreDialog()};
 if(STREETS_OK){$('#sbox').classList.remove('hide');$('#bStreets').onclick=()=>setStreets($('#bStreets').getAttribute('aria-pressed')!=='true')}
 $('#tpX').onclick=()=>setActiveTrip(null);$('#tpO').onclick=()=>{if(S.activeTrip)openTrip(S.activeTrip,true)};
 $('#wS').onclick=()=>setMode('scratch');$('#wA').onclick=()=>openForm();
