@@ -109,6 +109,8 @@ button{cursor:pointer;border:0;background:none}
 .tpill>span:nth-child(2){overflow:hidden;text-overflow:ellipsis}
 .tpill button{min-height:34px;padding:0 12px;border-radius:999px;font-weight:600;font-size:13px;background:#ffffff14;flex:none}
 .tpill #tpX{background:var(--gold);color:#2a1a00}
+.vpill a{min-height:34px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;font-weight:600;font-size:13px;background:var(--gold);color:#2a1a00;text-decoration:none;flex:none}.vro{color:var(--mute)}
+body.ro #bScratch,body.ro #bAdd,body.ro #bAcct,body.ro #welcome,body.ro #tpill,body.ro #banner,body.ro .tab[data-t=data],body.ro #sc,body.ro #ap,body.ro #cr2,body.ro #un,body.ro #bh,body.ro #av,body.ro #dp,body.ro [data-ev],body.ro [data-dv],body.ro #tAdd,body.ro #tEd,body.ro #tAct,body.ro #tDel,body.ro #nt,body.ro #pick,body.ro .tact,body.ro .sx,body.ro [data-rm]{display:none!important}
 @media(min-width:721px){.tpill{top:70px}}
 .db{white-space:nowrap}
 @media(max-width:520px){.db{padding:0 13px}.db .lbl{display:none}.db.add .lbl,#bScratch .lbl{display:inline}.db .w{display:none}}
@@ -121,6 +123,7 @@ button{cursor:pointer;border:0;background:none}
   <button class="db" id="bPanel" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/></svg><span class="lbl">Journal</span></button>
 </nav>
 <div class="hint hide" id="hint"></div>
+<div class="tpill vpill hide" id="vpill" role="status"><span class="sw" style="background:var(--gold)"></span><span><b id="vpT"></b> <span class="vro">· view only</span></span><a href="./" id="vpH">Make your own</a></div>
 <div class="tpill hide" id="tpill" role="status"><span class="sw"></span><span>Adding to <b id="tpT"></b></span><button id="tpO">Open</button><button id="tpX" aria-label="Stop adding to this trip">Done</button></div>
 
 <style>
@@ -451,6 +454,7 @@ async function initStore(){
   /* public site: browser storage until you sign in, then your account */
   if(window.supabase&&window.supabase.createClient){
     S.sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    if(SHARE){await viewShared();return}
     $('#bAcct').classList.remove('hide');
     const{data}=await S.sb.auth.getSession();
     if(data.session)useAccount(data.session.user);else useDevice();
@@ -459,6 +463,20 @@ async function initStore(){
       else if(!u&&S.store?.kind==='sb')useDevice()});
   }else useDevice();
 }
+/* ---------- someone else's shared map: ?s=<link code> or ?u=<username>, view only ---------- */
+const SHARE=(()=>{try{const q=new URLSearchParams(location.search),t=q.get('s'),u=q.get('u');
+  if(t&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t))return{token:t};if(u&&/^[a-z0-9_]{3,30}$/i.test(u))return{user:u.toLowerCase()}}catch(e){}return null})();
+const homeUrl=()=>location.origin+location.pathname;
+function viewStore(d,name){const ro=()=>toast('This is '+name+'\'s map: you can look around but not change it');
+  return{kind:'view',start(cb){for(const k of KINDS)cb(k,(d&&d[k])||[])},async put(){ro()},async del(){ro()},async putMany(){ro()}}}
+async function viewShared(){document.body.classList.add('ro');let d=null;
+  try{const r=await S.sb.rpc('get_shared_map',{p_token:SHARE.token||null,p_username:SHARE.user||null});if(!r.error)d=r.data}catch(e){}
+  const pl=$('#vpill');
+  if(!d){S.view={name:''};S.store=viewStore(null,'this');pl.querySelector('#vpT').textContent='This map is private, or its link was changed';}
+  else{const nm=d.owner?.name||'Someone';S.view={name:nm};S.store=viewStore(d,nm);pl.querySelector('#vpT').textContent=nm+'\'s map';document.title=nm+'\'s map · Unwrapped World'}
+  pl.classList.remove('hide');
+  S.onReady=()=>{S.onReady=null;const vs=[...S.visits.values()].sort(sortV);const last=vs.filter(v=>v.date).pop()||vs[0];if(last&&map)setTimeout(()=>fly(last.country),400)};
+  startStore()}
 function useDevice(){S.store=localStore();banner('Your map is saved in this browser — sign in to keep it in your account');acctLabel();startStore()}
 function useAccount(user){S.store=sbStore(S.sb,user);banner('Saved to your account');acctLabel();
   S.onReady=()=>{S.onReady=null;offerMove(user)};startStore()}
@@ -517,9 +535,34 @@ const TS_KEY='0x4AAAAAAG1b5kgrOmKoCSZa';
 let tsP=null;function tsLoad(){if(window.turnstile)return Promise.resolve();if(tsP)return tsP;
   tsP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.async=true;sc.onload=()=>ok();sc.onerror=()=>{tsP=null;no(new Error('check failed to load'))};document.head.appendChild(sc)});return tsP}
 function acctDialog(prefill){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.store.user:null;
-  if(u){dl.innerHTML=`<div class="dh"><h2 id="dT">Your account</h2><button class="x" aria-label="Close" id="fx0">✕</button></div><div class="dbd"><p style="margin:0">Signed in as <b id="aEm"></b></p><p class="note">Your map is saved to your account and shows on every device you sign in on.</p></div><div class="df"><button class="btn dg" id="aOut">Sign out</button><button class="btn p" id="fc">Done</button></div>`;
+  if(u){dl.innerHTML=`<div class="dh"><h2 id="dT">Your account</h2><button class="x" aria-label="Close" id="fx0">✕</button></div><div class="dbd"><p style="margin:0">Signed in as <b id="aEm"></b></p>
+    <h3 class="th" style="margin-top:18px">Who can see your map</h3>
+    <div class="rlist" id="shV" role="radiogroup" aria-label="Who can see your map">${[['private','Only me','Nobody else can open it.'],['link','Anyone with the link','A private link to send to friends. Turn it off or replace it any time.'],['public','Public','Anyone can open it at your own address.']].map(([k,l,dsc])=>`<label class="rl"><input type="radio" name="shv" value="${k}"><span class="nm"><span>${l}</span><small>${dsc}</small></span></label>`).join('')}</div>
+    <div id="shX" class="hide"><label class="f" for="shN">Your name on the map</label><input class="in" id="shN" maxlength="40" placeholder="e.g. Lior">
+    <div id="shUw" class="hide"><label class="f" for="shU">Your address</label><div style="display:flex;align-items:center;gap:6px"><span class="note" style="margin:0;white-space:nowrap">unwrapped.world/?u=</span><input class="in" style="flex:1;min-width:0;width:auto" id="shU" maxlength="30" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
+    <div id="shL" class="pick" style="margin-top:12px;flex-wrap:wrap"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="shLink"></span><button class="lnk" id="shCopy">Copy link</button><button class="lnk" id="shNew" style="color:var(--mute)">Replace link</button></div>
+    <p class="note">People who open it see your countries, regions, cities, places, dates and trips. Your notes and ratings stay private.</p></div>
+    <div class="err" id="er"></div></div><div class="df"><button class="btn dg" id="aOut">Sign out</button><span style="flex:1"></span><button class="btn p" id="fc">Save</button></div>`;
     $('#aEm').textContent=u.email||'';$('#ov').classList.remove('hide');
-    $('#fx0').onclick=$('#fc').onclick=()=>$('#ov').classList.add('hide');
+    let prof={visibility:'private',display_name:'',username:'',share_token:''};
+    const radios=[...document.querySelectorAll('input[name=shv]')];
+    const cur=()=>radios.find(r=>r.checked)?.value||'private';
+    const linkFor=()=>cur()==='public'&&$('#shU').value.trim()?homeUrl()+'?u='+$('#shU').value.trim().toLowerCase():prof.share_token?homeUrl()+'?s='+prof.share_token:'';
+    const sync2=()=>{const v=cur();$('#shX').classList.toggle('hide',v==='private');$('#shUw').classList.toggle('hide',v!=='public');$('#shNew').classList.toggle('hide',v!=='link');$('#shLink').textContent=linkFor()||'Save to get your link'};
+    radios.forEach(r=>r.onchange=sync2);$('#shU').oninput=()=>{$('#shU').value=$('#shU').value.toLowerCase().replace(/[^a-z0-9_]/g,'');sync2()};
+    S.sb.from('profiles').select('display_name,username,visibility,share_token').eq('id',u.id).maybeSingle().then(({data})=>{if(data)prof={...prof,...data,display_name:data.display_name||'',username:data.username||''};
+      (radios.find(r=>r.value===prof.visibility)||radios[0]).checked=true;$('#shN').value=prof.display_name;$('#shU').value=prof.username;sync2()});
+    $('#shCopy').onclick=async()=>{const l=linkFor();if(!l)return;try{await navigator.clipboard.writeText(l);toast('Link copied')}catch(e){toast('Copy was blocked: select the link and copy it')}};
+    $('#shNew').onclick=async()=>{const{data,error}=await S.sb.rpc('new_share_token');if(error){$('#er').textContent='Couldn\'t replace the link: '+error.message;return}prof.share_token=data;sync2();toast('New link made. The old one no longer works')};
+    $('#fx0').onclick=()=>$('#ov').classList.add('hide');
+    $('#fc').onclick=async()=>{const v=cur(),nm=$('#shN').value.trim().slice(0,40),un=$('#shU').value.trim().toLowerCase();$('#er').textContent='';
+      if(v==='public'&&!/^[a-z0-9_]{3,30}$/.test(un)){$('#er').textContent='Pick an address of 3–30 letters, numbers or _.';return}
+      const b=$('#fc');b.disabled=true;b.textContent='Saving…';
+      const{error}=await S.sb.from('profiles').update({visibility:v,display_name:nm||null,username:v==='public'?un:(prof.username||null)}).eq('id',u.id);
+      b.disabled=false;b.textContent='Save';
+      if(error){$('#er').textContent=/duplicate|unique/i.test(error.message)?'That address is taken. Try another.':'Couldn\'t save: '+error.message;return}
+      prof={...prof,visibility:v,display_name:nm,username:v==='public'?un:prof.username};
+      $('#ov').classList.add('hide');toast(v==='private'?'Your map is private':v==='link'?'Saved. Anyone with your link can view your map':'Saved. Your map is public')};
     $('#aOut').onclick=async()=>{await S.sb.auth.signOut();$('#ov').classList.add('hide');closeCard();toast('Signed out — your map stays safe in your account')};return}
   dl.innerHTML=`<div class="dh"><h2 id="dT">Keep your map in your account</h2><button class="x" aria-label="Close" id="fx0">✕</button></div>
   <div class="dbd"><p style="margin:0 0 6px">Sign in to save your map and see it on every device. No password needed.</p>
@@ -1429,7 +1472,7 @@ $('#gMenu').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>openGuide(b.da
 $('#gMenu').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeGMenu();$('#bHelp').focus()}});
 document.addEventListener('click',e=>{if(!$('#gMenu').classList.contains('hide')&&!e.target.closest('#gMenu'))closeGMenu()});
 /* the first time the Journal opens on this device, offer its guide */
-$('#bPanel').addEventListener('click',()=>{if($('#panel').classList.contains('hide'))return;let seen=false;try{seen=!!localStorage.getItem('uw-guide-journal-seen')}catch(e){seen=true}if(!seen&&$('#gd').classList.contains('hide'))setTimeout(()=>openGuide('journal',0),350)});
+$('#bPanel').addEventListener('click',()=>{if($('#panel').classList.contains('hide')||S.view)return;let seen=false;try{seen=!!localStorage.getItem('uw-guide-journal-seen')}catch(e){seen=true}if(!seen&&$('#gd').classList.contains('hide'))setTimeout(()=>openGuide('journal',0),350)});
 $('#gd').addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();guideStep(1)}else if(e.key==='ArrowLeft'){e.preventDefault();guideStep(-1)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeGuide()}
   else if(e.key==='Tab'){const f=[...$('#gdBox').querySelectorAll('button:not(.hide):not(.inv)')];const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}}});
 $('#gd').addEventListener('click',e=>{if(e.target.id==='gd')closeGuide()});
@@ -1437,7 +1480,7 @@ $('#gd').addEventListener('click',e=>{if(e.target.id==='gd')closeGuide()});
   pic.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
   pic.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.3)guideStep(dx<0?1:-1)})}
 /* first visit on this device with an empty map: show the tour once */
-var gAuto=false;function maybeGuide(){if(gAuto)return;gAuto=true;let seen=false;try{seen=!!localStorage.getItem('uw-guide-seen')}catch(e){seen=true}
+var gAuto=false;function maybeGuide(){if(gAuto||S.view)return;gAuto=true;let seen=false;try{seen=!!localStorage.getItem('uw-guide-seen')}catch(e){seen=true}
   if(!seen&&!S.visits.size)setTimeout(()=>{if($('#ov').classList.contains('hide')&&S.mode==='browse')openGuide('map',0)},700)}
 $('#tpX').onclick=()=>setActiveTrip(null);$('#tpO').onclick=()=>{if(S.activeTrip)openTrip(S.activeTrip,true)};
 $('#wS').onclick=()=>setMode('scratch');$('#wA').onclick=()=>openForm();
