@@ -1,0 +1,9 @@
+<svg viewBox="9 9 82 82" xmlns="http://www.w3.org/2000/svg"><clipPath id="ac"><circle cx="50" cy="50" r="38"/></clipPath>
+<circle cx="50" cy="50" r="38" fill="#ffffff"/>
+<g clip-path="url(#ac)"><rect width="100" height="100" fill="#2ec4b6"/><g fill="none" stroke="#0a2540" stroke-width="3"><ellipse cx="50" cy="50" rx="17" ry="38"/><path d="M8 50H92M14 31H86M14 69H86"/></g></g>
+<g transform="translate(71 31) scale(0.8) translate(-74 -24)"><path d="M74 42C68 35 64 30 64 24A10 10 0 0 1 84 24C84 30 80 35 74 42Z" fill="#ff5c8a" stroke="#0a2540" stroke-width="3.6" stroke-linejoin="round"/><circle cx="74" cy="24" r="3.8" fill="#0a2540"/></g>
+<path d="M33.94 15.56 A38 38 0 1 0 82.91 69.00 Z" fill="#e8b84a" stroke="#0a2540" stroke-width="3.6" stroke-linejoin="round"/>
+<path d="M33.94 15.56 L32.90 18.42 L32.21 21.48 L31.87 24.72 L31.90 28.08 L32.29 31.54 L33.04 35.06 L34.14 38.60 L35.58 42.12 L37.33 45.57 L39.39 48.93 L41.73 52.15 L44.32 55.21 L47.13 58.05 L50.14 60.66 L53.31 63.00 L56.60 65.06 L59.97 66.79 L63.40 68.19 L66.84 69.25 L70.26 69.94 L73.61 70.26 L76.86 70.21 L79.97 69.79 L82.91 69.00Z" fill="#fbe7a8" stroke="#0a2540" stroke-width="3.6" stroke-linejoin="round"/>
+<circle cx="50" cy="50" r="38" fill="none" stroke="#0a2540" stroke-width="3.6"/>
+<path d="M30 70L38 62M36 76L41 71" stroke="#fff6d6" stroke-width="3" stroke-linecap="round"/>
+</svg>

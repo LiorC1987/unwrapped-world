@@ -7,7 +7,7 @@
 <meta name="description" content="Unwrapped World is a digital scratch map: scratch off the countries and regions you have visited and pin the cities, restaurants and sights inside them.">
 <meta property="og:title" content="Unwrapped World">
 <meta property="og:description" content="A digital scratch map of everywhere you have been — from countries down to the street-food stall.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230a2540'/%3E%3Cpath d='M14 22c6-8 18-10 26-6 4 2 2 7-3 8-6 1-9 6-5 10 3 3 9 2 12 6 3 5-4 12-12 12-10 0-18-8-19-18 0-4 0-8 1-12z' fill='%23e2b857'/%3E%3C/svg%3E">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml"><link rel="icon" href="icons/logo-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta property="og:image" content="https://unwrapped.world/icons/logo-512.png">
 <meta name="claude:search" content="Unwrapped World is a digital scratch map of the world on a spinning globe. Countries start covered in gold foil and you scratch them off to reveal colour, then pin the cities, restaurants, cafés and sights you visited, with optional dates, times, ratings and trips. It works like a travel journal and visited-countries tracker, with stats, badges, animated trip replays and data export.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -60,7 +60,7 @@ button{cursor:pointer;border:0;background:none}
 @media(max-width:640px){.chips{gap:6px}.chip{padding:5px 10px;font-size:12px}.chip strong{font-size:13px}.chip.opt{display:none}}
 </style>
 <header class="top">
-  <div class="brand">Unwrapped <b>World</b></div>
+  <div class="brand"><img class="bmark" src="icons/logo.svg" alt="" width="30" height="30">Unwrapped <b>World</b></div>
   <div class="chips" id="chips">
     <span class="chip g"><strong id="cC">0</strong>countries</span>
     <span class="chip g"><strong id="cY">0</strong>cities</span>
@@ -276,6 +276,8 @@ details.more summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:40;background:#f4efe2;color:#0c1628;border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;font-weight:600;box-shadow:0 10px 30px #0009;max-width:92vw}
 .legal{position:fixed;right:14px;bottom:22px;z-index:7;font-size:12px;color:var(--mute)}.legal a{color:var(--mute);text-decoration:none}.legal a:hover{color:var(--ink);text-decoration:underline}
 @media(max-width:720px){.legal{right:auto;left:12px;bottom:auto;top:44px;font-size:11px;opacity:.7}}
+.brand{display:flex;align-items:center;gap:9px}.bmark{width:30px;height:30px;flex:none}
+@media(max-width:640px){.bmark{width:24px;height:24px}}
 #toast span{flex:1}#toast button{flex:none;background:#0c1628;color:#fff;border-radius:10px;min-height:36px;padding:0 12px;font-weight:600}
 #banner{position:fixed;left:12px;bottom:88px;z-index:9;font-size:13px;color:var(--mute);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;max-width:60vw}
 @media(max-width:720px){#banner{display:none}}
