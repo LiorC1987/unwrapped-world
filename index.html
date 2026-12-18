@@ -87,7 +87,8 @@ button{cursor:pointer;border:0;background:none}
 .in.code{font-size:24px;letter-spacing:.35em;text-align:center;font-variant-numeric:tabular-nums}
 #dlg .note a{color:var(--gold)}
 .gbtn{width:100%;min-height:46px;margin:10px 0 2px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:12px;background:#fff;color:#1f1f1f;font-weight:600;font-size:15px;border:1px solid #747775}
-.gbtn svg{width:18px;height:18px}.gbtn:hover{background:#f2f2f2}
+.gbtn svg{width:18px;height:18px}
+.gis{display:flex;justify-content:center;min-height:44px;margin:10px 0 2px;color-scheme:light}.gbtn:hover{background:#f2f2f2}
 .or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin:12px 0 0}.or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
 .ts:not(:empty){margin:10px 0 2px;min-height:65px}
 .trow{width:100%;text-align:left;cursor:pointer}.trow:hover{background:#ffffff0a}
@@ -492,6 +493,21 @@ function codeStep(em){const dl=$('#dlg');
 /* Cloudflare Turnstile "are you human" check on the sign-in email; empty key = off */
 /* Google sign-in shows once the Google provider is switched on in Supabase */
 const G_SIGNIN=true;
+/* Google's own button runs on unwrapped.world, so Google names this site (not the Supabase address).
+   If it can't load, the plain redirect button below it is shown instead. */
+const G_CID='160298188539-tohphea9heo3v2f26on4q7tap4mogjkl.apps.googleusercontent.com';
+let gisP=null;function gisLoad(){if(window.google?.accounts?.id)return Promise.resolve();if(gisP)return gisP;
+  gisP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>window.google?.accounts?.id?ok():no(new Error('no gis'));sc.onerror=()=>{gisP=null;no(new Error('gis failed'))};document.head.appendChild(sc);setTimeout(()=>no(new Error('gis timeout')),8000)});return gisP}
+async function sha256hex(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function mountGis(){const box=$('#aGis'),fb=$('#aGoo');if(!box)return;
+  try{await gisLoad();if(!document.body.contains(box))return;
+    const raw=uid()+uid(),hashed=await sha256hex(raw);
+    google.accounts.id.initialize({client_id:G_CID,nonce:hashed,ux_mode:'popup',itp_support:true,callback:async r=>{
+      const{error}=await S.sb.auth.signInWithIdToken({provider:'google',token:r.credential,nonce:raw});
+      if(error){const e=$('#er');if(e)e.textContent='Google sign-in didn\'t go through: '+error.message;return}
+      $('#ov').classList.add('hide');toast('Signed in with Google')}});
+    google.accounts.id.renderButton(box,{type:'standard',theme:'outline',size:'large',text:'continue_with',shape:'rectangular',logo_alignment:'center',width:Math.max(200,Math.min(400,Math.round(box.clientWidth||320)))});
+  }catch(e){box.remove();fb?.classList.remove('hide')}}
 const TS_KEY='0x4AAAAAAG1b5kgrOmKoCSZa';
 let tsP=null;function tsLoad(){if(window.turnstile)return Promise.resolve();if(tsP)return tsP;
   tsP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.async=true;sc.onload=()=>ok();sc.onerror=()=>{tsP=null;no(new Error('check failed to load'))};document.head.appendChild(sc)});return tsP}
@@ -502,7 +518,7 @@ function acctDialog(prefill){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.s
     $('#aOut').onclick=async()=>{await S.sb.auth.signOut();$('#ov').classList.add('hide');closeCard();toast('Signed out — your map stays safe in your account')};return}
   dl.innerHTML=`<div class="dh"><h2 id="dT">Keep your map in your account</h2><button class="x" aria-label="Close" id="fx0">✕</button></div>
   <div class="dbd"><p style="margin:0 0 6px">Sign in to save your map and see it on every device. No password needed.</p>
-  ${G_SIGNIN?`<button class="gbtn" id="aGoo"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button><div class="or"><span>or use your email</span></div>`:''}
+  ${G_SIGNIN?`<div id="aGis" class="gis"></div><button class="gbtn hide" id="aGoo"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button><div class="or"><span>or use your email</span></div>`:''}
   <label class="f" for="aMail">Email</label><input class="in" id="aMail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
   <div id="aTs" class="ts"></div><p class="note">Anything already on this device can move into your account after you sign in. By signing in you agree to the <a href="/terms.html" target="_blank" rel="noopener">terms</a> and <a href="/privacy.html" target="_blank" rel="noopener">privacy policy</a>.</p><div class="err" id="er"></div></div>
   <div class="df"><button class="btn" id="fc">Cancel</button><button class="btn p" id="aGo">Email me</button></div>`;
@@ -518,6 +534,7 @@ function acctDialog(prefill){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.s
     if(TS_KEY&&window.turnstile&&wid!==null){tok=null;try{turnstile.reset(wid)}catch(e){}}
     if(error){b.disabled=false;b.textContent='Email me';$('#er').textContent=/captcha/i.test(error.message)?'The human check didn\'t go through. Please try it again.':/rate|too many/i.test(error.message)?'Too many sign-in emails were sent recently. Please try again in a little while.':/not authorized|unauthorized/i.test(error.message)?'Sign-in emails can\'t be sent to this address yet.':'Couldn\'t send the email: '+error.message;return}
     codeStep(em)};
+  if(G_SIGNIN)mountGis();
   $('#aGoo')?.addEventListener('click',async()=>{const b=$('#aGoo');b.disabled=true;const{error}=await S.sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error){b.disabled=false;$('#er').textContent='Couldn\'t open Google sign-in: '+error.message}});
   $('#aGo').onclick=go;$('#aMail').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}}}
 function banner(t){const b=$('#banner');b.textContent=t;b.classList.remove('hide')}
