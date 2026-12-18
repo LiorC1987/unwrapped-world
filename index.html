@@ -965,7 +965,7 @@ function drawForm(){const d=$('#dlg');const fixed=!!(F.edit||(F.place&&F.level==
   if(F.level==='place'){
     if(F.place&&!F.edit){body+=`<div class="pick">${icon(F.place.category)}<span style="flex:1">${h(F.place.name)}</span></div>`}
     else{
-      body+=`<label class="f" for="pn">Name</label><input class="in" id="pn" value="${h(F.name)}" placeholder="e.g. Tacos El Güero, Temple of Heaven" autocomplete="off">
+      body+=`<label class="f" for="pn">Name</label><input class="in" id="pn" value="${h(F.name)}" placeholder="${OSM_ON&&!F.edit?'Search a place, e.g. Wat Pho, or type any name':'e.g. Tacos El Güero, Temple of Heaven'}" autocomplete="off">${OSM_ON&&!F.edit?'<div class="res drop hide" id="pr" role="listbox" aria-label="Places found"></div>':''}${F.src==='osm'&&F.osmSub?`<p class="note" style="margin-top:6px">${h(F.osmSub)}</p>`:''}
       <label class="f">Type</label><div class="cats">${CATS.map(c=>`<button class="cat" aria-pressed="${F.cat===c[0]}" data-cat="${c[0]}">${icon(c[0])}${c[1]}</button>`).join('')}</div>`;
       if(!F.edit){
         body+=`<label class="f" for="aq">Area <span style="font-weight:400">(optional — flies the map there)</span></label>`+(F.city?`<div class="pick"><span style="flex:1">${h(F.city[1])} <span class="s">${h(cName(F.city[2]))}</span></span><button class="lnk" id="achg">Change</button></div>`:`<input class="in" id="aq" placeholder="City, e.g. Tel Aviv" autocomplete="off" value="${h(F.aq||'')}"><div class="res" id="ar"></div>`);
@@ -987,8 +987,42 @@ function drawForm(){const d=$('#dlg');const fixed=!!(F.edit||(F.place&&F.level==
   wireForm();
 }
 function sync(){const g=id=>document.getElementById(id);if(g('pn'))F.name=g('pn').value;if(g('dv')){const v=g('dv').value;F.date=F.prec==='year'?(v?String(v).slice(0,4):''):v}if(g('tm'))F.time=g('tm').value;if(g('nt'))F.notes=g('nt').value;if(g('tr'))F.trip=g('tr').value;if(g('ntn'))F.newTrip=g('ntn').value}
+/* ---------- place search (OpenStreetMap, through Photon) ---------- */
+const OSM_ON=typeof claude==='undefined';
+function osmCat(k,v){
+  if(k==='amenity'){if(/^(restaurant|fast_food|food_court|bbq)$/.test(v))return'food';if(/^(cafe|ice_cream)$/.test(v))return'cafe';if(/^(bar|pub|nightclub|biergarten)$/.test(v))return'bar';if(v==='marketplace')return'market';if(/^(place_of_worship|theatre|arts_centre|fountain)$/.test(v))return'sight'}
+  if(k==='tourism'){if(/^(museum|gallery)$/.test(v))return'museum';if(/^(hotel|hostel|guest_house|motel|apartment|chalet|camp_site|alpine_hut|resort)$/.test(v))return'stay';return'sight'}
+  if(k==='historic'||k==='man_made'&&/^(tower|lighthouse)$/.test(v))return'sight';
+  if(k==='natural'||k==='leisure'&&/^(park|garden|nature_reserve|beach_resort)$/.test(v)||k==='boundary'&&v==='national_park')return'nature';
+  if(k==='shop')return /^(mall|department_store|supermarket|convenience|bakery|deli)$/.test(v)?'market':'market';
+  if(k==='building'&&/^(cathedral|church|temple|mosque|synagogue|shrine)$/.test(v))return'sight';
+  return'other'}
+const osmLabel=v=>String(v||'').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
+let osmCtl=null,osmT=null;
+function wireOsm(){const inp=$('#pn'),box=$('#pr');let list=[];
+  const hide=()=>{box.classList.add('hide');box.innerHTML=''};
+  const draw=(msg)=>{if(msg){box.innerHTML=`<p class="note" style="padding:6px 10px">${h(msg)}</p>`;box.classList.remove('hide');return}
+    if(!list.length){hide();return}
+    box.innerHTML=list.map((r,i)=>`<button type="button" role="option" data-o="${i}"><span style="display:flex;gap:10px;align-items:center;min-width:0">${icon(r.cat)}<span style="display:flex;flex-direction:column;min-width:0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h(r.name)}</span><span class="s" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h(r.sub)}</span></span></span></button>`).join('')+`<p class="note" style="padding:4px 10px 6px;margin:0">Places from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:var(--sky)">© OpenStreetMap</a> contributors, via Photon</p>`;
+    box.classList.remove('hide');
+    box.querySelectorAll('[data-o]').forEach(b=>b.onmousedown=e=>{e.preventDefault();pick(list[+b.dataset.o])})};
+  const pick=r=>{sync();F.name=r.name.slice(0,120);F.cat=r.cat;F.pos=[r.lon,r.lat];F.src='osm';F.osmSub=r.sub;hide();drawForm()};
+  const run=async q=>{osmCtl?.abort();osmCtl=new AbortController();const ctl=osmCtl;
+    let u='https://photon.komoot.io/api/?limit=8&lang=en&q='+encodeURIComponent(q);
+    const bias=F.city?[F.city[4],F.city[5]]:(map&&map.getZoom()>=3.5?[map.getCenter().lng,map.getCenter().lat]:null);
+    if(bias)u+='&lon='+bias[0].toFixed(4)+'&lat='+bias[1].toFixed(4);
+    try{const res=await fetch(u,{signal:ctl.signal});if(!res.ok)throw new Error(res.status);const j=await res.json();if(ctl!==osmCtl)return;
+      list=(j.features||[]).filter(f=>f.properties?.name&&!/^(place|boundary|highway|landuse|waterway)$/.test(f.properties.osm_key)||f.properties?.osm_key==='boundary'&&f.properties.osm_value==='national_park').map(f=>{const P=f.properties,c=f.geometry.coordinates;const cat=osmCat(P.osm_key,P.osm_value);
+        const addr=[P.housenumber&&P.street?P.street+' '+P.housenumber:P.street,P.district||P.locality,P.city||P.town||P.village||P.county,P.country].filter(Boolean);
+        return{name:P.name,lon:c[0],lat:c[1],cat,sub:[osmLabel(P.osm_value),...addr.filter((x,i)=>addr.indexOf(x)===i)].join(' · ')}}).slice(0,6);
+      draw(list.length?null:'No places found. Keep the name as you typed it and set where it is below.')}
+    catch(e){if(e.name!=='AbortError'&&ctl===osmCtl)draw('Place search isn\'t available right now. Type the name and set where it is below.')}};
+  inp.addEventListener('input',()=>{clearTimeout(osmT);const q=inp.value.trim();if(q.length<3){osmCtl?.abort();hide();return}osmT=setTimeout(()=>run(q),350)});
+  inp.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.classList.contains('hide')){e.stopPropagation();hide()}if(e.key==='Enter'&&list.length&&!box.classList.contains('hide')){e.preventDefault();pick(list[0])}});
+  inp.addEventListener('blur',()=>setTimeout(hide,150))}
 function wireForm(){const d=$('#dlg');const on=(s,ev,fn)=>{const el=d.querySelector(s);if(el)el.addEventListener(ev,fn)};
   on('#fx0','click',closeForm);on('#fc','click',closeForm);
+  if(OSM_ON&&$('#pr'))wireOsm();
   d.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{sync();F.level=b.dataset.lv;drawForm()});
   on('#chgr','click',()=>{sync();F.level='country';F.region=null;drawForm()});
   on('#chg','click',()=>{sync();if(F.level==='country')F.country=null;else F.city=null;drawForm()});
