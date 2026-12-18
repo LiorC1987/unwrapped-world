@@ -109,6 +109,11 @@ button{cursor:pointer;border:0;background:none}
 .tpill>span:nth-child(2){overflow:hidden;text-overflow:ellipsis}
 .tpill button{min-height:34px;padding:0 12px;border-radius:999px;font-weight:600;font-size:13px;background:#ffffff14;flex:none}
 .tpill #tpX{background:var(--gold);color:#2a1a00}
+.sbox{position:fixed;right:14px;bottom:48px;z-index:11;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.sbtn{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 14px 0 11px;border-radius:999px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);font-weight:600;font-size:14px;color:var(--ink);box-shadow:0 8px 24px #0007}
+.sbtn svg{width:18px;height:18px}.sbtn[aria-pressed=true]{background:linear-gradient(135deg,#f6d98a,#c8952f);color:#2a1a00;border-color:transparent}
+.scred{margin:0;font-size:11px;color:var(--mute);background:#050913b3;padding:2px 8px;border-radius:6px}.scred a{color:var(--mute)}
+@media(max-width:720px){.sbox{right:10px;bottom:84px}.sbtn span{display:none}.sbtn{padding:0 11px}}
 .vpill a{min-height:34px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;font-weight:600;font-size:13px;background:var(--gold);color:#2a1a00;text-decoration:none;flex:none}.vro{color:var(--mute)}
 body.ro #bScratch,body.ro #bAdd,body.ro #bAcct,body.ro #welcome,body.ro #tpill,body.ro #banner,body.ro .tab[data-t=data],body.ro #sc,body.ro #ap,body.ro #cr2,body.ro #un,body.ro #bh,body.ro #av,body.ro #dp,body.ro [data-ev],body.ro [data-dv],body.ro #tAdd,body.ro #tEd,body.ro #tAct,body.ro #tDel,body.ro #nt,body.ro #pick,body.ro .tact,body.ro .sx,body.ro [data-rm]{display:none!important}
 @media(min-width:721px){.tpill{top:70px}}
@@ -123,6 +128,7 @@ body.ro #bScratch,body.ro #bAdd,body.ro #bAcct,body.ro #welcome,body.ro #tpill,b
   <button class="db" id="bPanel" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/></svg><span class="lbl">Journal</span></button>
 </nav>
 <div class="hint hide" id="hint"></div>
+<div class="sbox hide" id="sbox"><button class="sbtn" id="bStreets" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21L9 3M19 21L15 3M12 6v2M12 11v2M12 16v2"/></svg><span>Streets</span></button><p class="scred hide" id="scred"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></p></div>
 <div class="tpill vpill hide" id="vpill" role="status"><span class="sw" style="background:var(--gold)"></span><span><b id="vpT"></b> <span class="vro">· view only</span></span><a href="./" id="vpH">Make your own</a></div>
 <div class="tpill hide" id="tpill" role="status"><span class="sw"></span><span>Adding to <b id="tpT"></b></span><button id="tpO">Open</button><button id="tpX" aria-label="Stop adding to this trip">Done</button></div>
 
@@ -620,7 +626,7 @@ function initMap(topo){
     map.addSource('pl',{type:'geojson',data:empty()});
     map.addLayer({id:'plh',type:'circle',source:'pl',paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,4.5,6,8,12,12],'circle-color':'#0a2540','circle-opacity':.55,'circle-translate':[0,1.5]}});
     map.addLayer({id:'pl',type:'circle',source:'pl',paint:{'circle-radius':['interpolate',['linear'],['zoom'],1,3.2,6,6.5,12,10],'circle-color':['match',['get','cat'],...CATS.flatMap(c=>[c[0],c[2]]),'#ddd'],'circle-stroke-color':'#ffffff','circle-stroke-width':['interpolate',['linear'],['zoom'],1,1,8,2.2]}});
-    wireMap();res();
+    wireMap();res();if(STREETS_OK&&streetsPref())setTimeout(()=>setStreets(true),0);
   }));
 }
 const empty=()=>({type:'FeatureCollection',features:[]});
@@ -1030,6 +1036,32 @@ function drawForm(){const d=$('#dlg');const fixed=!!(F.edit||(F.place&&F.level==
   wireForm();
 }
 function sync(){const g=id=>document.getElementById(id);if(g('pn'))F.name=g('pn').value;if(g('dv')){const v=g('dv').value;F.date=F.prec==='year'?(v?String(v).slice(0,4):''):v}if(g('tm'))F.time=g('tm').value;if(g('nt'))F.notes=g('nt').value;if(g('tr'))F.trip=g('tr').value;if(g('ntn'))F.newTrip=g('ntn').value}
+/* ---------- optional street map (OpenFreeMap), off by default; streets show only on scratched countries ---------- */
+const STREETS_OK=typeof claude==='undefined';
+const ST_IDS=['st-water','st-park','st-bld','st-minor','st-major','st-rname','st-place','st-foil'];
+function streetsPref(){try{return localStorage.getItem('uw-streets')==='1'}catch(e){return false}}
+function setStreets(on){if(!map)return;const b=$('#bStreets');b.setAttribute('aria-pressed',String(on));$('#scred').classList.toggle('hide',!on);
+  try{localStorage.setItem('uw-streets',on?'1':'0')}catch(e){}
+  if(on){if(!map.getSource('omt')){
+      try{map.setGlyphs('https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf')}catch(e){}
+      map.addSource('omt',{type:'vector',url:'https://tiles.openfreemap.org/planet'});
+      const nm=['coalesce',['get','name:en'],['get','name:latin'],['get','name']];
+      const L=[
+        {id:'st-water',type:'fill','source-layer':'water',minzoom:5,paint:{'fill-color':'#0b2a4a','fill-opacity':['interpolate',['linear'],['zoom'],5,0,7,.92]}},
+        {id:'st-park',type:'fill','source-layer':'park',minzoom:9,paint:{'fill-color':'#1f7a4a','fill-opacity':.22}},
+        {id:'st-bld',type:'fill','source-layer':'building',minzoom:13,paint:{'fill-color':'#06101f','fill-opacity':.16}},
+        {id:'st-minor',type:'line','source-layer':'transportation',minzoom:11,filter:['match',['get','class'],['minor','service'],true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-opacity':.45,'line-width':['interpolate',['exponential',1.5],['zoom'],11,.4,14,2.2,17,8]}},
+        {id:'st-major',type:'line','source-layer':'transportation',minzoom:6,filter:['match',['get','class'],['motorway','trunk','primary','secondary','tertiary'],true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-opacity':.7,'line-width':['interpolate',['exponential',1.5],['zoom'],6,['match',['get','class'],['motorway','trunk'],.9,.35],14,['match',['get','class'],['motorway','trunk','primary'],6,4],17,['match',['get','class'],['motorway','trunk','primary'],16,11]]}},
+        {id:'st-rname',type:'symbol','source-layer':'transportation_name',minzoom:14,layout:{'symbol-placement':'line','text-field':nm,'text-font':['Noto Sans Regular'],'text-size':11},paint:{'text-color':'#0a1424','text-halo-color':'rgba(255,255,255,.85)','text-halo-width':1.3}},
+        {id:'st-place',type:'symbol','source-layer':'place',minzoom:11,filter:['match',['get','class'],['suburb','neighbourhood','quarter'],true,false],layout:{'text-field':nm,'text-font':['Noto Sans Regular'],'text-size':12,'text-transform':'uppercase','text-letter-spacing':.06},paint:{'text-color':'#0a1424','text-halo-color':'rgba(255,255,255,.8)','text-halo-width':1.4}}
+      ];
+      const before=map.getLayer('rdim')?'rdim':'bd';for(const l of L)map.addLayer({...l,source:'omt'},before);
+      /* foil drawn again over the streets, wherever a country is not scratched yet */
+      map.addLayer({id:'st-foil',type:'fill',source:'c',paint:{'fill-pattern':'foil','fill-antialias':false,'fill-opacity':['-',1,['coalesce',['feature-state','r'],0]]}},before);
+    }
+    map.setMaxZoom(17);
+    if(map.getZoom()<6&&S.revealed.size)toast('Zoom into a country you\'ve scratched to see its streets');
+  }else{for(const id of ST_IDS)if(map.getLayer(id))map.removeLayer(id);if(map.getSource('omt'))map.removeSource('omt');if(map.getZoom()>14)map.easeTo({zoom:14,duration:RM?0:600});map.setMaxZoom(14)}}
 /* ---------- place search (OpenStreetMap, through Photon) ---------- */
 const OSM_ON=typeof claude==='undefined';
 function osmCat(k,v){
@@ -1482,6 +1514,7 @@ $('#gd').addEventListener('click',e=>{if(e.target.id==='gd')closeGuide()});
 /* first visit on this device with an empty map: show the tour once */
 var gAuto=false;function maybeGuide(){if(gAuto||S.view)return;gAuto=true;let seen=false;try{seen=!!localStorage.getItem('uw-guide-seen')}catch(e){seen=true}
   if(!seen&&!S.visits.size)setTimeout(()=>{if($('#ov').classList.contains('hide')&&S.mode==='browse')openGuide('map',0)},700)}
+if(STREETS_OK){$('#sbox').classList.remove('hide');$('#bStreets').onclick=()=>setStreets($('#bStreets').getAttribute('aria-pressed')!=='true')}
 $('#tpX').onclick=()=>setActiveTrip(null);$('#tpO').onclick=()=>{if(S.activeTrip)openTrip(S.activeTrip,true)};
 $('#wS').onclick=()=>setMode('scratch');$('#wA').onclick=()=>openForm();
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(S.mode==='pick'){S.mode='browse';$('#map').classList.remove('pick');closeHint();$('#ov').classList.remove('hide');return}if(!$('#ov').classList.contains('hide')){closeForm();return}if(S.mode==='scratch'){setMode('browse');return}replaying=null;closeHint();if(map)drawTrips();closeCard()});
