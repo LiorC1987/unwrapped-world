@@ -1261,7 +1261,7 @@ function gPic5(){const D=7;
   </svg>`}
 
 function gPic6(){const D=9;
-  const rows=[['#9fb0c8','Search a city or place'],['#4cc9f0','Paste a Google Maps link'],['#9bd84a','Use a photo\'s location'],['#ff9f1c','Pick it on the map']];
+  const rows=[['#9fb0c8','Type a place\'s name'],['#4cc9f0','Paste a Google Maps link'],['#9bd84a','Use a photo\'s location'],['#ff9f1c','Pick it on the map']];
   return `<svg viewBox="0 0 300 190" aria-hidden="true"><defs><clipPath id="c6"><rect width="300" height="190" rx="14"/></clipPath></defs>
   <g clip-path="url(#c6)"><rect width="300" height="190" fill="#0a2540" opacity=".6"/>
   <g transform="translate(103,2) scale(.48)"><path d="${G_IT}" fill="#2ec4b6"/></g>
@@ -1294,7 +1294,7 @@ const G_STEPS=[
   {t:'Regular mode: open a country',pic:gPic5,still:.6,
    p:'With Scratch off, tap any country to open its card. From there you can mark it visited, choose regions by city, see your places and add new ones. Pinch or scroll to zoom.'},
   {t:'Add places and keep a journal',pic:gPic6,still:.6,
-   p:'Tap <b>+ Add</b> to pin a city, restaurant or sight: search it, paste a Google Maps link, use a photo\'s location or pick it on the map. Add dates, a rating and notes. <b>Journal</b> holds your places, trips and stats.'}
+   p:'Tap <b>+ Add</b> and start typing a place\'s name: real restaurants, hotels and sights show up to pick from. Not there? Paste a Google Maps link, use a photo\'s location or pick it on the map. Add dates, a rating and notes. <b>Journal</b> holds your places, trips and stats.'}
 ];
 /* ----- the Journal guide: pictures ----- */
 const gIco=(x,y,c,kind)=>`<g transform="translate(${x},${y})"><rect width="16" height="16" rx="5" fill="${c}"/>${kind==='city'?'<path d="M4 13V7l3-2v8M7 13V8h3v5M10 13V5l3 2v6" fill="none" stroke="#10151f" stroke-width="1.3"/>':kind==='region'?'<path d="M3 5l3-2 4 2 3-2v8l-3 2-4-2-3 2z" fill="none" stroke="#10151f" stroke-width="1.3" stroke-linejoin="round"/>':'<path d="M4 6h8l-1 7H5zM6 6V4h4v2" fill="none" stroke="#10151f" stroke-width="1.3" stroke-linejoin="round"/>'}</g>`;
@@ -1402,7 +1402,7 @@ const J_STEPS=[
   {t:'Stats and badges',pic:jPic5,still:.7,
    p:'See how much of each continent you\'ve covered, how many regions per country, and your places by type. Badges unlock as your map fills up.'},
   {t:'Data: it\'s yours',pic:jPic6,still:.6,
-   p:'Your map is kept as three plain tables: places, visits and trips. Export it as <b>GeoJSON</b> (opens in QGIS or any map tool) or <b>CSV</b> (opens in Excel), and import a file to bring it back.'}
+   p:'Your map is kept as three plain tables: places, visits and trips. Export it as <b>GeoJSON</b> (opens in QGIS or any map tool) or <b>CSV</b> (opens in Excel), and import a file to bring it back. <b>Sign in</b> with your email or Google to keep it on every device.'}
 ];
 
 const G_GUIDES={map:{name:'Marking your map',steps:G_STEPS,key:'uw-guide-seen',end:['Start scratching',()=>setMode('scratch')]},
