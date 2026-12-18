@@ -114,7 +114,7 @@ button{cursor:pointer;border:0;background:none}
 .sbtn svg{width:18px;height:18px}.sbtn[aria-pressed=true]{background:linear-gradient(135deg,#f6d98a,#c8952f);color:#2a1a00;border-color:transparent}
 .scred{margin:0;font-size:11px;color:var(--mute);background:#050913b3;padding:2px 8px;border-radius:6px}.scred a{color:var(--mute)}
 @media(max-width:720px){.sbox{right:10px;bottom:84px}.sbtn span{display:none}.sbtn{padding:0 11px}}
-.vpill a{min-height:34px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;font-weight:600;font-size:13px;background:var(--gold);color:#2a1a00;text-decoration:none;flex:none}.vro{color:var(--mute)}.vpill a.vrep{background:transparent;color:var(--mute);padding:0 8px}
+.vpill a{min-height:34px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;font-weight:600;font-size:13px;background:var(--gold);color:#2a1a00;text-decoration:none;flex:none}.vro{color:var(--mute)}@media(max-width:520px){.vonly{display:none}}.vpill a.vrep{background:transparent;color:var(--mute);padding:0 8px}
 body.ro #bScratch,body.ro #bAdd,body.ro #bAcct,body.ro #welcome,body.ro #tpill,body.ro #banner,body.ro .tab[data-t=data],body.ro #sc,body.ro #ap,body.ro #cr2,body.ro #un,body.ro #bh,body.ro #av,body.ro #dp,body.ro [data-ev],body.ro [data-dv],body.ro #tAdd,body.ro #tEd,body.ro #tAct,body.ro #tDel,body.ro #nt,body.ro #pick,body.ro .tact,body.ro .sx,body.ro [data-rm]{display:none!important}
 @media(min-width:721px){.tpill{top:70px}}
 .db{white-space:nowrap}
@@ -129,7 +129,7 @@ body.ro #bScratch,body.ro #bAdd,body.ro #bAcct,body.ro #welcome,body.ro #tpill,b
 </nav>
 <div class="hint hide" id="hint"></div>
 <div class="sbox hide" id="sbox"><button class="sbtn" id="bStreets" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21L9 3M19 21L15 3M12 6v2M12 11v2M12 16v2"/></svg><span>Streets</span></button><p class="scred hide" id="scred"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></p></div>
-<div class="tpill vpill hide" id="vpill" role="status"><span class="sw" style="background:var(--gold)"></span><span><b id="vpT"></b> <span class="vro">· view only</span></span><a href="./" id="vpH">Make your own</a><a class="vrep hide" id="vpR" href="#">Report</a></div>
+<div class="tpill vpill hide" id="vpill" role="status"><span class="sw" style="background:var(--gold)"></span><span><b id="vpT"></b> <span class="vro vonly">· view only</span></span><a href="./" id="vpH">Make your own</a><a class="vrep hide" id="vpR" href="#">Report</a></div>
 <div class="tpill hide" id="tpill" role="status"><span class="sw"></span><span>Adding to <b id="tpT"></b></span><button id="tpO">Open</button><button id="tpX" aria-label="Stop adding to this trip">Done</button></div>
 
 <style>
@@ -497,7 +497,7 @@ async function viewShared(){document.body.classList.add('ro');let d=null;
   try{const r=await S.sb.rpc('get_shared_map',{p_token:SHARE.token||null,p_username:SHARE.user||null});if(!r.error)d=r.data}catch(e){}
   const pl=$('#vpill');
   if(!d){S.view={name:''};S.store=viewStore(null,'this');pl.querySelector('#vpT').textContent='This map is private, or its link was changed';}
-  else{const nm=d.owner?.name||'Someone';S.view={name:nm,username:d.owner?.username||null};S.store=viewStore(d,nm);pl.querySelector('#vpT').textContent=nm+'\'s map';if(d.owner?.username){const r=$('#vpR');r.href='mailto:hello@unwrapped.world?subject='+encodeURIComponent('Report map: '+d.owner.username)+'&body='+encodeURIComponent('Map: '+homeUrl()+'?u='+d.owner.username+'\n\nWhat is wrong:\n');r.classList.remove('hide')}document.title=nm+'\'s map · Unwrapped World'}
+  else{const nm=d.owner?.name||'Someone';S.view={name:nm,username:d.owner?.username||null};S.store=viewStore(d,nm);pl.querySelector('#vpT').textContent=nm+'\'s map';if(d.owner?.username&&SHARE.user){const a=document.createElement('span');a.className='vro';a.textContent=' @'+d.owner.username;pl.querySelector('#vpT').after(a)}if(d.owner?.username){const r=$('#vpR');r.href='mailto:hello@unwrapped.world?subject='+encodeURIComponent('Report map: '+d.owner.username)+'&body='+encodeURIComponent('Map: '+homeUrl()+'?u='+d.owner.username+'\n\nWhat is wrong:\n');r.classList.remove('hide')}document.title=nm+'\'s map · Unwrapped World'}
   pl.classList.remove('hide');
   S.onReady=()=>{S.onReady=null;const vs=[...S.visits.values()].sort(sortV);const last=vs.filter(v=>v.date).pop()||vs[0];if(last&&map)setTimeout(()=>fly(last.country),400)};
   startStore()}
@@ -563,7 +563,7 @@ function acctDialog(prefill){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.s
     <h3 class="th" style="margin-top:18px">Who can see your map</h3>
     <div class="rlist" id="shV" role="radiogroup" aria-label="Who can see your map">${[['private','Only me','Nobody else can open it.'],['link','Anyone with the link','A private link to send to friends. Turn it off or replace it any time.'],['public','Public','Anyone can open it at your own address.']].map(([k,l,dsc])=>`<label class="rl"><input type="radio" name="shv" value="${k}"><span class="nm"><span>${l}</span><small>${dsc}</small></span></label>`).join('')}</div>
     <div id="shX" class="hide"><label class="f" for="shN">Your name on the map</label><input class="in" id="shN" maxlength="40" placeholder="e.g. Lior">
-    <div id="shUw" class="hide"><label class="f" for="shU">Your address</label><div style="display:flex;align-items:center;gap:6px"><span class="note" style="margin:0;white-space:nowrap">unwrapped.world/?u=</span><input class="in" style="flex:1;min-width:0;width:auto" id="shU" maxlength="30" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
+    <div id="shUw" class="hide"><label class="f" for="shU">Your address <span style="font-weight:400">(unique, only you have it)</span></label><div style="display:flex;align-items:center;gap:6px"><span class="note" style="margin:0;white-space:nowrap">unwrapped.world/?u=</span><input class="in" style="flex:1;min-width:0;width:auto" id="shU" maxlength="30" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
     <div id="shL" class="pick" style="margin-top:12px;flex-wrap:wrap"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="shLink"></span><button class="lnk" id="shCopy">Copy link</button><button class="lnk" id="shNew" style="color:var(--mute)">Replace link</button></div>
     <label class="rl" id="shLw" style="margin-top:10px"><input type="checkbox" id="shListed"><span class="nm"><span>Show my map in Explore</span><small>Strangers can find it while browsing maps</small></span></label>
     <p class="note" id="shNote"></p></div>
@@ -574,7 +574,7 @@ function acctDialog(prefill){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.s
     const cur=()=>radios.find(r=>r.checked)?.value||'private';
     const linkFor=()=>cur()==='public'&&$('#shU').value.trim()?homeUrl()+'?u='+$('#shU').value.trim().toLowerCase():prof.share_token?homeUrl()+'?s='+prof.share_token:'';
     const sync2=()=>{const v=cur();$('#shLw').classList.toggle('hide',v!=='public');$('#shNote').textContent=v==='public'?'Visitors see your countries, regions, cities, places and trips, without any dates. Notes and ratings stay private.':'People with the link see your countries, regions, cities, places, trips and dates. Notes and ratings stay private.';$('#shX').classList.toggle('hide',v==='private');$('#shUw').classList.toggle('hide',v!=='public');$('#shNew').classList.toggle('hide',v!=='link');$('#shLink').textContent=linkFor()||'Save to get your link'};
-    radios.forEach(r=>r.onchange=sync2);$('#shU').oninput=()=>{$('#shU').value=$('#shU').value.toLowerCase().replace(/[^a-z0-9_]/g,'');sync2()};
+    radios.forEach(r=>r.onchange=sync2);$('#shU').oninput=()=>{$('#shU').value=$('#shU').value.toLowerCase().replace(/[^a-z0-9_]/g,'');sync2();$('#er').textContent=prof.username&&prof.visibility==='public'&&$('#shU').value!==prof.username?'Changing your address means the old one ('+prof.username+') stops working, and someone else could take it.':''};
     S.sb.from('profiles').select('display_name,username,visibility,share_token,listed').eq('id',u.id).maybeSingle().then(({data})=>{if(data)prof={...prof,...data,display_name:data.display_name||'',username:data.username||''};
       (radios.find(r=>r.value===prof.visibility)||radios[0]).checked=true;$('#shN').value=prof.display_name;$('#shU').value=prof.username;$('#shListed').checked=!!prof.listed;sync2()});
     $('#shCopy').onclick=async()=>{const l=linkFor();if(!l)return;try{await navigator.clipboard.writeText(l);toast('Link copied')}catch(e){toast('Copy was blocked: select the link and copy it')}};
