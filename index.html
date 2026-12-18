@@ -87,6 +87,25 @@ button{cursor:pointer;border:0;background:none}
 .in.code{font-size:24px;letter-spacing:.35em;text-align:center;font-variant-numeric:tabular-nums}
 #dlg .note a{color:var(--gold)}
 .ts:not(:empty){margin:10px 0 2px;min-height:65px}
+.trow{width:100%;text-align:left;cursor:pointer}.trow:hover{background:#ffffff0a}
+.tact{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 12px;margin:4px 0 2px;border-radius:14px;border:1px solid var(--line);background:#ffffff08}
+.tact>span:last-child{display:flex;flex-direction:column;gap:2px}.tact small{color:var(--mute);font-size:12.5px}
+.tact.on{border-color:#e2b85788;background:linear-gradient(160deg,#f6d98a22,#c8952f11)}
+.tact.on .tick{background:var(--gold);border-color:var(--gold);color:#2a1a00}.tact.on .tick svg{opacity:1}
+.th{font:700 14px var(--d);margin:16px 0 4px;color:var(--mute)}
+.stops{list-style:none;margin:0;padding:0}
+.stops li{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.sgo{flex:1;display:flex;align-items:center;gap:10px;min-height:48px;text-align:left;min-width:0;padding:4px 2px}
+.sgo .no{width:24px;height:24px;border-radius:99px;display:grid;place-items:center;font-size:12px;font-weight:800;color:#10151f;flex:none}
+.sgo .t{display:flex;flex-direction:column;min-width:0}.sgo .t b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sgo small{color:var(--mute);font-size:12.5px}
+.sx{width:36px;height:36px;border-radius:10px;color:var(--mute);flex:none}.sx:hover{background:#ffffff14;color:#ff8f8f}
+.sph{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:12px 4px 2px}
+.sph .lnk{text-transform:none;letter-spacing:0;font-size:13px}
+.tpill{position:fixed;left:50%;top:116px;transform:translateX(-50%);z-index:13;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid #e2b85766;backdrop-filter:blur(12px);border-radius:999px;padding:5px 5px 5px 14px;font-size:14px;box-shadow:0 8px 30px #0008;max-width:calc(100vw - 24px);white-space:nowrap}
+.tpill>span:nth-child(2){overflow:hidden;text-overflow:ellipsis}
+.tpill button{min-height:34px;padding:0 12px;border-radius:999px;font-weight:600;font-size:13px;background:#ffffff14;flex:none}
+.tpill #tpX{background:var(--gold);color:#2a1a00}
+@media(min-width:721px){.tpill{top:70px}}
 .db{white-space:nowrap}
 @media(max-width:520px){.db{padding:0 13px}.db .lbl{display:none}.db.add .lbl,#bScratch .lbl{display:inline}.db .w{display:none}}
 .hint{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:11;background:#000c;border:1px solid var(--line);padding:8px 16px;border-radius:999px;font-size:14px;color:var(--ink);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
@@ -98,6 +117,7 @@ button{cursor:pointer;border:0;background:none}
   <button class="db" id="bPanel" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/></svg><span class="lbl">Journal</span></button>
 </nav>
 <div class="hint hide" id="hint"></div>
+<div class="tpill hide" id="tpill" role="status"><span class="sw"></span><span>Adding to <b id="tpT"></b></span><button id="tpO">Open</button><button id="tpX" aria-label="Stop adding to this trip">Done</button></div>
 
 <style>
 .msr{position:fixed;top:62px;left:12px;z-index:11;width:min(320px,calc(100vw - 24px))}
@@ -667,11 +687,11 @@ function scratch(iso,pt){if(!iso||iso[0]==='_'||!S.meta.has(iso))return;
   if(S.revealed.has(iso)){toast(cName(iso)+' is already scratched');return}
   if(S.pend.has(iso))return;S.pend.add(iso);setTimeout(()=>S.pend.delete(iso),1500);
   flakes(r.left+pt.x,r.top+pt.y,40,true);S.justScratched=iso;
-  const v={id:uid(),v:1,level:'country',country:iso,region:null,city_id:null,place_id:null,trip_id:null,date:null,date_precision:null,time:null,rating:null,notes:'',created:Date.now()};
+  const v={id:uid(),v:1,level:'country',country:iso,region:null,city_id:null,place_id:null,trip_id:S.activeTrip||null,date:null,date_precision:null,time:null,rating:null,notes:'',created:Date.now()};
   put('visits',v);
   toast('Scratched off '+cName(iso)+'!',()=>del('visits',v.id));
 }
-function newVisit(o){return{id:uid(),v:1,level:'country',country:null,region:null,city_id:null,place_id:null,trip_id:null,date:null,date_precision:null,time:null,rating:null,notes:'',created:Date.now(),...o}}
+function newVisit(o){return{id:uid(),v:1,level:'country',country:null,region:null,city_id:null,place_id:null,trip_id:S.activeTrip||null,date:null,date_precision:null,time:null,rating:null,notes:'',created:Date.now(),...o}}
 function scratchRegion(code,pt){const r=S.regions.get(code);if(!r||!S.meta.has(r.cc))return;
   if(S.stats?.D.regions.has(code)){toast(r.name+' is already scratched');return}
   if(S.pend.has(code))return;S.pend.add(code);setTimeout(()=>S.pend.delete(code),1500);
@@ -741,11 +761,10 @@ function renderPanel(){const pb=$('#pb');
   }
   if(tab==='trips'){
     const ts=[...S.trips.values()].sort((a,b)=>(b.start||'').localeCompare(a.start||''));
-    pb.innerHTML=`<div class="row" style="margin-top:0"><button class="btn p" id="nt">New trip</button></div>`+(ts.length?ts.map(t=>{const vs=[...S.visits.values()].filter(v=>v.trip_id===t.id);return `<div class="vis"><div class="h"><span style="display:flex;gap:8px;align-items:center"><span class="sw" style="background:${h(t.color)}"></span>${h(t.title)}</span><span class="m">${vs.length} stops</span></div><div class="m">${h([t.start,t.end].filter(Boolean).join(' → ')||'No dates')}</div>${t.notes?`<div class="nt">${h(t.notes)}</div>`:''}<div class="row"><button class="btn gd" data-r="${h(t.id)}" ${vs.length<2?'disabled style="opacity:.5"':''}>Replay</button><button class="btn" data-e="${h(t.id)}">Edit</button><button class="btn dg" data-d="${h(t.id)}">Delete</button></div></div>`}).join(''):`<p class="empty">Trips group your visits into a journey you can replay on the globe. Create one, then pick it when you add places.</p>`);
+    pb.innerHTML=`<div class="row" style="margin-top:0"><button class="btn p" id="nt">New trip</button></div>`+(ts.length?ts.map(t=>{const vs=[...S.visits.values()].filter(v=>v.trip_id===t.id);const nc=new Set(vs.map(v=>v.country)).size;
+      return `<button class="vis trow" data-o="${h(t.id)}"><div class="h"><span style="display:flex;gap:8px;align-items:center"><span class="sw" style="background:${h(t.color)}"></span>${h(t.title)}</span><span class="m">${vs.length} ${vs.length===1?'stop':'stops'}${nc?' · '+nc+(nc===1?' country':' countries'):''}</span></div><div class="m">${h(tripDates(t)||'No dates')}${S.activeTrip===t.id?' · <b style="color:var(--gold)">adding here now</b>':''}</div></button>`}).join(''):`<p class="empty">A trip groups the countries, cities and places of one journey, so you can see them together and replay the route on the globe.<br><br>Create one, then fill it from what's already on your map, or turn on "add to this trip" and go scratching.</p>`);
     $('#nt').onclick=()=>tripForm();
-    pb.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>replay(b.dataset.r));
-    pb.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>tripForm(S.trips.get(b.dataset.e)));
-    pb.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const t=S.trips.get(b.dataset.d);const vs=[...S.visits.values()].filter(v=>v.trip_id===t.id);del('trips',t.id);vs.forEach(v=>put('visits',{...v,trip_id:null}));toast('Deleted trip "'+t.title+'" — its visits stay on your map',()=>{put('trips',t).then(()=>vs.forEach(v=>put('visits',v)))})});
+    pb.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>openTrip(b.dataset.o,true));
   }
   if(tab==='stats'){
     const st=S.stats;if(!st){pb.innerHTML='';return}
@@ -782,7 +801,7 @@ async function exportFile(kind){const data=kind==='csv'?csv():JSON.stringify(geo
 
 /* ---------- cards ---------- */
 function card(fn){S.card=fn;fn();$('#card').classList.remove('hide')}
-function closeCard(){S.card=null;$('#card').classList.add('hide')}
+function closeCard(){S.card=null;$('#card').classList.add('hide');if(S.tripHi){S.tripHi=null;if(map)drawTrips()}}
 function fly(iso){const f=S.feats.find(x=>x.properties.iso===iso);if(!f)return;const b=f.bb;if(b[2]-b[0]>180){const m=S.meta.get(iso);map.flyTo({center:[m.lon,m.lat],zoom:3,duration:RM?0:1600});return}map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:90,bottom:200,left:40,right:innerWidth>720?420:40},maxZoom:6,duration:RM?0:1600})}
 function openCountry(iso,cityId){if(!S.meta.has(iso))return;
   if(innerWidth<=720)$('#panel').classList.add('hide');
@@ -862,7 +881,7 @@ function regionPicker(iso){const codes=(S.rByCC.get(iso)||[]).slice().sort((a,b)
 }
 function regionChips(iso){const D=S.stats?.D;if(!D||!S.rByCC.get(iso))return '';const vis=[...D.regions.keys()].filter(c=>S.regions.get(c).cc===iso).sort((a,b)=>rName(a).localeCompare(rName(b)));const tot=S.rByCC.get(iso).length;
   return `<div style="margin:6px 0 2px;color:var(--mute);font-size:14px">Regions visited: <b style="color:var(--ink)">${vis.length} of ${tot}</b></div>`+(vis.length?`<div class="cats" style="margin:6px 0 8px">${vis.map(c=>`<button class="cat" style="padding:0 12px" data-rg="${h(c)}">${h(rName(c))}</button>`).join('')}</div>`:'')}
-function quickCity(c){if(!c)return;const wasNew=!S.revealed.has(c[2]);const v={id:uid(),v:1,level:'city',country:c[2],region:null,city_id:c[0],place_id:null,trip_id:null,date:null,date_precision:null,time:null,rating:null,notes:'',created:Date.now()};put('visits',v);
+function quickCity(c){if(!c)return;const wasNew=!S.revealed.has(c[2]);const v={id:uid(),v:1,level:'city',country:c[2],region:null,city_id:c[0],place_id:null,trip_id:S.activeTrip||null,date:null,date_precision:null,time:null,rating:null,notes:'',created:Date.now()};put('visits',v);
   if(wasNew){const pt=map.project([c[4],c[5]]),r=map.getCanvas().getBoundingClientRect();flakes(r.left+pt.x,r.top+pt.y,40,true)}
   toast('Added '+c[1]+(wasNew?' — and scratched off '+cName(c[2]):'')+'. Tap Edit to add dates.',()=>del('visits',v.id))}
 function visitRow(v){const p=v.level==='place'?S.places.get(v.place_id):null;const t=v.trip_id?S.trips.get(v.trip_id):null;
@@ -890,7 +909,7 @@ function openForm(o={}){
   closeHint();$('#welcome').classList.add('hide');
   const e=o.edit;
   F={edit:e||null,region:e?.region||null,level:e?e.level:(o.level||'place'),country:e?e.country:(o.country||null),city:e&&e.city_id?S.city.get(e.city_id):(o.city||null),place:e&&e.place_id?S.places.get(e.place_id):(o.place||null),
-     name:'',cat:'food',pos:null,src:null,date:e?.date||'',prec:e?.date_precision||'day',time:e?.time||'',rating:e?.rating||0,notes:e?.notes||'',trip:e?.trip_id||'',newTrip:''};
+     name:'',cat:'food',pos:null,src:null,date:e?.date||'',prec:e?.date_precision||'day',time:e?.time||'',rating:e?.rating||0,notes:e?.notes||'',trip:e?e.trip_id||'':(o.trip||S.activeTrip||''),newTrip:''};
   if(F.place){F.name=F.place.name;F.cat=F.place.category}
   if(o.pos){F.pos=o.pos;F.src=o.src||'map'}
   drawForm();$('#ov').classList.remove('hide');setTimeout(()=>$('#dlg input:not([type=hidden])')?.focus(),30);
@@ -1010,8 +1029,58 @@ function tripForm(t){const d=$('#dlg');
   d.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=b.dataset.c;d.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
   $('#fx0').onclick=$('#fc').onclick=()=>$('#ov').classList.add('hide');
   $('#fs').onclick=()=>{const title=$('#tt').value.trim();if(!title){$('#er').textContent='Give the trip a name.';return}const s=$('#ts').value||null,e=$('#te').value||null;if(s&&e&&e<s){$('#er').textContent='The end date is before the start.';return}
-    put('trips',{...(t||{id:uid(),v:1,created:Date.now()}),title,start:s,end:e,notes:$('#tn').value.trim(),color:col});$('#ov').classList.add('hide')};
+    const rec={...(t||{id:uid(),v:1,created:Date.now()}),title,start:s,end:e,notes:$('#tn').value.trim(),color:col};$('#ov').classList.add('hide');put('trips',rec).then(()=>{if(!t)openTrip(rec.id,true)})};
 }
+const tripDates=t=>{const f=d=>{if(!d)return '';const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];const[y,m,dd]=d.split('-');return (+dd)+' '+M[+m-1]+' '+y};return t.start&&t.end?f(t.start)+' – '+f(t.end):t.start?'From '+f(t.start):t.end?'Until '+f(t.end):''};
+const tripStops=id=>[...S.visits.values()].filter(v=>v.trip_id===id).sort(sortV);
+/* a trip's own card: its stops in order, and the ways to fill it */
+function openTrip(id,flyTo){if(innerWidth<=720)$('#panel').classList.add('hide');
+  card(()=>{const t=S.trips.get(id);if(!t){closeCard();return}const vs=tripStops(id);const pos=vs.map(visitPos).filter(Boolean);const act=S.activeTrip===id;const undated=vs.some(v=>!v.date);
+    $('#card').innerHTML=`<div class="ch"><div class="k">Trip${tripDates(t)?' · '+h(tripDates(t)):''}</div><h2 style="display:flex;gap:10px;align-items:center"><span class="sw" style="background:${h(t.color)};width:16px;height:16px"></span>${h(t.title)}</h2><button class="x" aria-label="Close" id="cx">✕</button></div>
+    <div class="cb">${t.notes?`<p class="nt" style="margin:0 0 8px;white-space:pre-wrap">${h(t.notes)}</p>`:''}
+    <div class="row" style="margin-top:0"><button class="btn p" id="tAdd">Add stops</button><button class="btn gd" id="tRp" ${pos.length<2?'disabled style="opacity:.5"':''}>Replay</button><button class="btn" id="tEd">Edit</button></div>
+    <button class="tact${act?' on':''}" id="tAct" role="switch" aria-checked="${act}"><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Add new things to this trip</b><small>${act?'On: what you scratch or add now joins this trip':'Turn on, then scratch countries or add places'}</small></span></button>
+    <h3 class="th">${vs.length?vs.length+(vs.length===1?' stop':' stops'):'No stops yet'}</h3>
+    ${vs.length?`<ol class="stops">${vs.map((v,i)=>`<li><button class="sgo" data-g="${h(v.id)}"><span class="no" style="background:${h(t.color)}">${i+1}</span><span class="t"><b>${h(visitLabel(v))}</b><small>${h([v.level==='country'?'Country':v.level==='region'?'Region · '+cName(v.country):cName(v.country),fmtDate(v)].filter(Boolean).join(' · '))}</small></span></button><button class="lnk" data-ev="${h(v.id)}">Edit</button><button class="sx" data-rm="${h(v.id)}" aria-label="Take ${h(visitLabel(v))} out of this trip" title="Take out of this trip">✕</button></li>`).join('')}</ol>${undated&&vs.length>1?'<p class="note">Stops are put in order by their dates. Use Edit to give a stop a date.</p>':''}`
+      :`<p class="note" style="margin-top:0">Three ways to fill it: <b>Add stops</b> picks from what's already on your map; the switch above adds whatever you scratch or add next; or choose this trip under "Add details" when adding a place.</p>`}
+    <button class="lnk" style="color:#ff8f8f;margin-top:6px" id="tDel">Delete trip</button></div>`;
+    $('#cx').onclick=closeCard;$('#tEd').onclick=()=>tripForm(t);$('#tRp').onclick=()=>replay(id);$('#tAdd').onclick=()=>stopPicker(id);
+    $('#tAct').onclick=()=>setActiveTrip(act?null:id);
+    $('#tDel').onclick=()=>{const vs2=tripStops(id);if(S.activeTrip===id)setActiveTrip(null);closeCard();del('trips',id);vs2.forEach(v=>put('visits',{...v,trip_id:null}));toast('Deleted trip "'+t.title+'" — its stops stay on your map',()=>{put('trips',t).then(()=>vs2.forEach(v=>put('visits',v)))})};
+    $('#card').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const p=visitPos(S.visits.get(b.dataset.g));if(p)map.flyTo({center:p,zoom:Math.max(map.getZoom(),5),duration:RM?0:1400})});
+    $('#card').querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>openForm({edit:S.visits.get(b.dataset.ev)}));
+    $('#card').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const v=S.visits.get(b.dataset.rm);put('visits',{...v,trip_id:null});toast('Took '+visitLabel(v)+' out of the trip',()=>put('visits',v))});
+    S.tripHi=id;drawTrips(id);
+  });
+  if(flyTo)fitTrip(id);
+}
+function fitTrip(id){{const pos=tripStops(id).map(visitPos).filter(Boolean);if(pos.length===1)map.flyTo({center:pos[0],zoom:5,duration:RM?0:1400});else if(pos.length>1){const xs=pos.map(p=>p[0]),ys=pos.map(p=>p[1]);map.fitBounds([[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],{padding:{top:110,bottom:innerWidth>720?80:Math.round(innerHeight*.55),left:innerWidth>720?420:40,right:40},maxZoom:6,duration:RM?0:1400})}}
+}
+/* while a trip is "active", what you scratch or add joins it */
+function setActiveTrip(id){S.activeTrip=id||null;const t=id&&S.trips.get(id);const pl=$('#tpill');
+  if(t){pl.querySelector('.sw').style.background=t.color;$('#tpT').textContent=t.title;pl.classList.remove('hide');toast('New countries, cities and places now go into "'+t.title+'"')}else pl.classList.add('hide');
+  if(S.card)S.card();if(!$('#panel').classList.contains('hide'))renderPanel()}
+/* pick stops for a trip from everything already on the map */
+function stopPicker(id){const t=S.trips.get(id);if(!t)return;const d=$('#dlg');let qq='';const chosen=new Set();
+  const inRange=v=>{if(!v.date||!(t.start||t.end))return false;const a=v.date,s0=(t.start||'0000').slice(0,a.length),e0=(t.end||'9999').slice(0,a.length);return a>=s0&&a<=e0};
+  const all=[...S.visits.values()].filter(v=>v.trip_id!==id&&S.meta.has(v.country));
+  const sug=all.filter(inRange).sort(sortV);const sugIds=new Set(sug.map(v=>v.id));
+  const lvl={place:0,city:1,region:2,country:3};
+  const rest=all.filter(v=>!sugIds.has(v.id)).sort((a,b)=>cName(a.country).localeCompare(cName(b.country))||lvl[a.level]-lvl[b.level]||visitLabel(a).localeCompare(visitLabel(b)));
+  const row=v=>{const other=v.trip_id&&S.trips.get(v.trip_id);const sub=[v.level==='country'?'Country':v.level==='region'?'Region':v.level==='city'?'City':'Place',v.level==='country'?'':cName(v.country),fmtDate(v),other?'now in "'+other.title+'"':''].filter(Boolean).join(' · ');
+    return `<label class="rl" data-k="${h(norm(visitLabel(v)+' '+cName(v.country)))}"><input type="checkbox" value="${h(v.id)}" ${chosen.has(v.id)?'checked':''}><span class="nm"><span>${h(visitLabel(v))}</span><small>${h(sub)}</small></span></label>`};
+  const draw=()=>{const f=v=>!qq||norm(visitLabel(v)+' '+cName(v.country)).includes(qq);const a=sug.filter(f),b=rest.filter(f);
+    $('#spL').innerHTML=(a.length?`<div class="sph"><span>Dated during this trip</span><button class="lnk" id="spAll">Select all ${a.length}</button></div>${a.map(row).join('')}`:'')+(b.length?`<div class="sph"><span>${a.length?'Everything else':'On your map'}</span></div>${b.slice(0,400).map(row).join('')}${b.length>400?'<p class="note">Showing 400 — search to narrow it down.</p>':''}`:'')+(!a.length&&!b.length?`<p class="empty">${all.length?'Nothing matches.':'Nothing on your map yet that isn\'t already in this trip. Scratch countries or add places first.'}</p>`:'');
+    $('#spL').querySelectorAll('input').forEach(i=>i.onchange=()=>{i.checked?chosen.add(i.value):chosen.delete(i.value);cnt()});
+    $('#spAll')?.addEventListener('click',()=>{a.forEach(v=>chosen.add(v.id));draw();cnt()})};
+  const cnt=()=>{const b=$('#spGo');b.textContent=chosen.size?'Add '+chosen.size+(chosen.size===1?' stop':' stops'):'Add stops';b.disabled=!chosen.size};
+  d.innerHTML=`<div class="dh"><h2 id="dT">Add stops to ${h(t.title)}</h2><button class="x" aria-label="Close" id="fx0">✕</button></div><div class="dbd"><input class="srch" id="spQ" placeholder="Search your countries, cities and places" autocomplete="off" aria-label="Search your map"><div class="rlist" id="spL"></div></div><div class="df"><button class="btn" id="fc">Cancel</button><button class="btn p" id="spGo" disabled>Add stops</button></div>`;
+  $('#ov').classList.remove('hide');draw();
+  $('#spQ').oninput=e=>{qq=norm(e.target.value);draw()};
+  $('#fx0').onclick=$('#fc').onclick=()=>$('#ov').classList.add('hide');
+  $('#spGo').onclick=async()=>{const prev=[...chosen].map(i=>S.visits.get(i)).filter(Boolean);$('#ov').classList.add('hide');
+    for(const v of prev)await put('visits',{...v,trip_id:id});fitTrip(id);
+    toast('Added '+prev.length+(prev.length===1?' stop':' stops')+' to '+t.title,()=>{prev.forEach(v=>put('visits',v))})}}
 let replaying=null;
 async function replay(id){const t=S.trips.get(id);const vs=[...S.visits.values()].filter(v=>v.trip_id===id).sort(sortV);const stops=vs.map(v=>({v,p:visitPos(v)})).filter(s=>s.p);if(stops.length<2)return;
   if(innerWidth<=720)$('#panel').classList.add('hide');closeCard();const me=replaying=Symbol();
@@ -1183,6 +1252,7 @@ $('#gd').addEventListener('click',e=>{if(e.target.id==='gd')closeGuide()});
 /* first visit on this device with an empty map: show the tour once */
 var gAuto=false;function maybeGuide(){if(gAuto)return;gAuto=true;let seen=false;try{seen=!!localStorage.getItem('uw-guide-seen')}catch(e){seen=true}
   if(!seen&&!S.visits.size)setTimeout(()=>{if($('#ov').classList.contains('hide')&&S.mode==='browse')openGuide(0)},700)}
+$('#tpX').onclick=()=>setActiveTrip(null);$('#tpO').onclick=()=>{if(S.activeTrip)openTrip(S.activeTrip,true)};
 $('#wS').onclick=()=>setMode('scratch');$('#wA').onclick=()=>openForm();
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(S.mode==='pick'){S.mode='browse';$('#map').classList.remove('pick');closeHint();$('#ov').classList.remove('hide');return}if(!$('#ov').classList.contains('hide')){closeForm();return}if(S.mode==='scratch'){setMode('browse');return}replaying=null;closeHint();if(map)drawTrips();closeCard()});
 
