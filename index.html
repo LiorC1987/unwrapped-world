@@ -83,6 +83,7 @@ button{cursor:pointer;border:0;background:none}
 .db.on .tick svg{opacity:1}
 .db.add{background:var(--pink);color:#fff}
 .db.add:hover{background:#ff7aa0}
+.db.on2{color:var(--gold)}
 .db{white-space:nowrap}
 @media(max-width:520px){.db{padding:0 13px}.db .lbl{display:none}.db.add .lbl,#bScratch .lbl{display:inline}.db .w{display:none}}
 .hint{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:11;background:#000c;border:1px solid var(--line);padding:8px 16px;border-radius:999px;font-size:14px;color:var(--ink);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
@@ -90,6 +91,7 @@ button{cursor:pointer;border:0;background:none}
 <nav class="dock" aria-label="Main actions">
   <button class="db" id="bScratch" role="switch" aria-checked="false"><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="lbl">Scratch<span class="w"> mode</span></span></button>
   <button class="db add" id="bAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Add</span></button>
+  <button class="db hide" id="bAcct" aria-label="Account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="lbl" id="bAcctL">Sign in</span></button>
   <button class="db" id="bPanel" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/></svg><span class="lbl">Journal</span></button>
 </nav>
 <div class="hint hide" id="hint"></div>
@@ -234,6 +236,7 @@ details.more summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -344,9 +347,29 @@ function dbStore(db,id){
     put:(k,o)=>{const{id,...rest}=o;return col(k).doc(id).set(rest)},
     del:(k,id)=>col(k).doc(id).delete()}
 }
+/* Supabase: one row per record in places / trips / visits; each account only reaches its own rows (row level security) */
+const SB_URL='https://pklmbmazislniqgcunxe.supabase.co',SB_KEY='sb_publishable_Rz_eTQxBCYJSpwvPJzxjiw_U-54Mstj';
+const ORDER=['places','trips','visits'];/* parents before children (visits point at places and trips) */
+function sbStore(sb,user){const mem={places:new Map(),visits:new Map(),trips:new Map()};let q=Promise.resolve();
+  const toRow=(k,o)=>{const r={...o};delete r.created_at;delete r.updated_at;if(k==='trips'){r.start_date=r.start||null;r.end_date=r.end||null;delete r.start;delete r.end}
+    for(const x of Object.keys(r))if(r[x]===undefined)delete r[x];r.user_id=user.id;return r};
+  const fromRow=(k,r)=>{const o={...r};delete o.user_id;delete o.created_at;delete o.updated_at;if(k==='trips'){o.start=r.start_date;o.end=r.end_date;delete o.start_date;delete o.end_date}return o};
+  const chain=fn=>{const p=q.then(fn);q=p.catch(()=>{});return p};/* writes go out one at a time, in order */
+  const st={kind:'sb',user,
+    async start(cb,err){try{for(const k of ORDER){const all=[];for(let from=0;;from+=1000){const{data,error}=await sb.from(k).select('*').range(from,from+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
+        mem[k]=new Map(all.map(r=>{const o=fromRow(k,r);return[o.id,o]}));cb(k,[...mem[k].values()])}}catch(e){err(e)}},
+    put(k,o){mem[k].set(o.id,o);refreshKind(k,[...mem[k].values()]);return chain(async()=>{const{error}=await sb.from(k).upsert(toRow(k,o));if(error)throw error})},
+    del(k,id){mem[k].delete(id);refreshKind(k,[...mem[k].values()]);return chain(async()=>{const{error}=await sb.from(k).delete().eq('id',id);if(error)throw error})},
+    putMany(k,list){for(const o of list)mem[k].set(o.id,o);refreshKind(k,[...mem[k].values()]);return chain(async()=>{for(let i=0;i<list.length;i+=500){const{error}=await sb.from(k).upsert(list.slice(i,i+500).map(o=>toRow(k,o)));if(error)throw error}})}};
+  return st}
 let rq=0;function refreshKind(k,arr){const m=new Map();for(const o of arr)m.set(o.id,o);S[k]=m;if(!rq)rq=requestAnimationFrame(()=>{rq=0;render()})}
 async function put(k,o){try{await S.store.put(k,o)}catch(e){toast(e?.code==='quota_exceeded'?'Storage is full — delete a few entries first.':'Couldn\'t save that: '+(e?.message||e))}}
 async function del(k,id){try{await S.store.del(k,id)}catch(e){toast('Couldn\'t delete that: '+(e?.message||e))}}
+function startStore(){
+  S.ready=false;S.booted=false;
+  let first=new Set(),timer=setTimeout(()=>banner('Can\'t reach your saved map yet — it may be out of date'),10000);
+  S.store.start((k,arr,md)=>{refreshKind(k,arr);if(!md||!md.fromCache){first.add(k);if(first.size===3){clearTimeout(timer);S.ready=true;render();S.onReady&&S.onReady()}}},e=>{clearTimeout(timer);banner('Your saved map isn\'t available right now ('+(e?.code||e?.message||'error')+')')});
+}
 async function initStore(){
   let db=null,id=null;
   if(typeof claude!=='undefined'&&claude.use){
@@ -354,12 +377,56 @@ async function initStore(){
     const r=await Promise.race([(async()=>{const d=await claude.use('db');const u=await claude.use('user');const i=u?await u.id():null;S.dl=await claude.use('downloads');return{d,i}})(),t]);
     if(r!=='t'){db=r.d;id=r.i}
     if(!S.dl)claude.use('downloads').then(x=>{S.dl=x}).catch(()=>{});
+    if(db&&id){S.store=dbStore(db,id);banner('Saved to your account')}else{S.store=localStore();banner('Not signed in — your map is kept in this browser only')}
+    startStore();return;
   }
-  if(db&&id){S.store=dbStore(db,id);banner('Saved to your account')}
-  else{S.store=localStore();banner(typeof claude==='undefined'?'Your map is saved in this browser — export a backup from Journal → Data':'Not signed in — your map is kept in this browser only')}
-  let first=new Set(),timer=setTimeout(()=>banner('Can\'t reach your saved map yet — it may be out of date'),10000);
-  S.store.start((k,arr,md)=>{refreshKind(k,arr);if(!md||!md.fromCache){first.add(k);if(first.size===3){clearTimeout(timer);S.ready=true;render()}}},e=>{clearTimeout(timer);banner('Your saved map isn\'t available right now ('+(e?.code||'error')+')')});
+  /* public site: browser storage until you sign in, then your account */
+  if(window.supabase&&window.supabase.createClient){
+    S.sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    $('#bAcct').classList.remove('hide');
+    const{data}=await S.sb.auth.getSession();
+    if(data.session)useAccount(data.session.user);else useDevice();
+    S.sb.auth.onAuthStateChange((ev,session)=>{const u=session?.user;
+      if(u&&(S.store?.kind!=='sb'||S.store.user.id!==u.id))useAccount(u);
+      else if(!u&&S.store?.kind==='sb')useDevice()});
+  }else useDevice();
 }
+function useDevice(){S.store=localStore();banner('Your map is saved in this browser — sign in to keep it in your account');acctLabel();startStore()}
+function useAccount(user){S.store=sbStore(S.sb,user);banner('Saved to your account');acctLabel();
+  S.onReady=()=>{S.onReady=null;offerMove(user)};startStore()}
+function acctLabel(){const u=S.store?.kind==='sb'?S.store.user:null;const l=$('#bAcctL');if(l)l.textContent=u?(u.email||'Account').split('@')[0]:'Sign in';$('#bAcct')?.classList.toggle('on2',!!u)}
+/* the first time you sign in on a device that holds a map, offer to move it into the account */
+function deviceData(){try{return JSON.parse(localStorage.getItem('scratch-atlas-v1')||'null')}catch(e){return null}}
+function offerMove(user){const d=deviceData();if(!d)return;const n={places:Object.keys(d.places||{}).length,visits:Object.keys(d.visits||{}).length,trips:Object.keys(d.trips||{}).length};if(!n.visits&&!n.places)return;
+  const isos=new Set(Object.values(d.visits||{}).map(v=>v.country).filter(Boolean));
+  const dl=$('#dlg');dl.innerHTML=`<div class="dh"><h2 id="dT">Move this map into your account?</h2></div><div class="dbd"><p style="margin:0 0 8px">This device has <b>${isos.size} ${isos.size===1?'country':'countries'}</b>, <b>${n.places} ${n.places===1?'place':'places'}</b> and <b>${n.trips} ${n.trips===1?'trip':'trips'}</b> saved in the browser.</p><p class="note">Moving them adds them to your account, next to anything already there, and they'll show on every device you sign in on.</p><div class="err" id="er"></div></div><div class="df"><button class="btn" id="mvNo">Not now</button><button class="btn p" id="mvGo">Move them</button></div>`;
+  $('#ov').classList.remove('hide');
+  $('#mvNo').onclick=()=>$('#ov').classList.add('hide');
+  $('#mvGo').onclick=async()=>{const b=$('#mvGo');b.disabled=true;b.textContent='Moving…';
+    try{for(const k of ORDER){const list=Object.values(d[k]||{});if(list.length)await S.store.putMany(k,list)}
+      try{localStorage.setItem('scratch-atlas-moved-'+user.id,JSON.stringify(d));localStorage.removeItem('scratch-atlas-v1')}catch(e){}
+      $('#ov').classList.add('hide');toast('Moved '+isos.size+(isos.size===1?' country':' countries')+' and '+n.places+(n.places===1?' place':' places')+' into your account')}
+    catch(e){b.disabled=false;b.textContent='Try again';$('#er').textContent='Couldn\'t move everything: '+(e?.message||e)}}}
+/* sign-in and account dialogs */
+function acctDialog(){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.store.user:null;
+  if(u){dl.innerHTML=`<div class="dh"><h2 id="dT">Your account</h2><button class="x" aria-label="Close" id="fx0">✕</button></div><div class="dbd"><p style="margin:0">Signed in as <b id="aEm"></b></p><p class="note">Your map is saved to your account and shows on every device you sign in on.</p></div><div class="df"><button class="btn dg" id="aOut">Sign out</button><button class="btn p" id="fc">Done</button></div>`;
+    $('#aEm').textContent=u.email||'';$('#ov').classList.remove('hide');
+    $('#fx0').onclick=$('#fc').onclick=()=>$('#ov').classList.add('hide');
+    $('#aOut').onclick=async()=>{await S.sb.auth.signOut();$('#ov').classList.add('hide');closeCard();toast('Signed out — your map stays safe in your account')};return}
+  dl.innerHTML=`<div class="dh"><h2 id="dT">Keep your map in your account</h2><button class="x" aria-label="Close" id="fx0">✕</button></div>
+  <div class="dbd"><p style="margin:0 0 6px">Sign in to save your map and see it on every device. No password: we email you a link.</p>
+  <label class="f" for="aMail">Email</label><input class="in" id="aMail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
+  <p class="note">Anything already on this device can move into your account after you sign in.</p><div class="err" id="er"></div></div>
+  <div class="df"><button class="btn" id="fc">Cancel</button><button class="btn p" id="aGo">Email me a link</button></div>`;
+  $('#ov').classList.remove('hide');setTimeout(()=>$('#aMail').focus(),30);
+  $('#fx0').onclick=$('#fc').onclick=()=>$('#ov').classList.add('hide');
+  const go=async()=>{const em=$('#aMail').value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){$('#er').textContent='Enter a valid email address.';return}
+    const b=$('#aGo');b.disabled=true;b.textContent='Sending…';$('#er').textContent='';
+    const{error}=await S.sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}});
+    if(error){b.disabled=false;b.textContent='Email me a link';$('#er').textContent=/rate|too many/i.test(error.message)?'Too many sign-in emails were sent recently. Please try again in a little while.':/not authorized|unauthorized/i.test(error.message)?'Sign-in emails can\'t be sent to this address yet.':'Couldn\'t send the email: '+error.message;return}
+    dl.querySelector('.dbd').innerHTML=`<p style="margin:0 0 8px">Check your inbox at <b id="aSent"></b>.</p><p class="note">Open the link in this browser to sign in. It can take a minute to arrive; check spam if it doesn't.</p>`;$('#aSent').textContent=em;
+    dl.querySelector('.df').innerHTML='<button class="btn p" id="fc">OK</button>';$('#fc').onclick=()=>$('#ov').classList.add('hide')};
+  $('#aGo').onclick=go;$('#aMail').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}}}
 function banner(t){const b=$('#banner');b.textContent=t;b.classList.remove('hide')}
 
 /* ---------- toast with undo ---------- */
@@ -617,7 +684,7 @@ function renderPanel(){const pb=$('#pb');
     $('#nt').onclick=()=>tripForm();
     pb.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>replay(b.dataset.r));
     pb.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>tripForm(S.trips.get(b.dataset.e)));
-    pb.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const t=S.trips.get(b.dataset.d);const vs=[...S.visits.values()].filter(v=>v.trip_id===t.id);del('trips',t.id);vs.forEach(v=>put('visits',{...v,trip_id:null}));toast('Deleted trip "'+t.title+'" — its visits stay on your map',()=>{put('trips',t);vs.forEach(v=>put('visits',v))})});
+    pb.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const t=S.trips.get(b.dataset.d);const vs=[...S.visits.values()].filter(v=>v.trip_id===t.id);del('trips',t.id);vs.forEach(v=>put('visits',{...v,trip_id:null}));toast('Deleted trip "'+t.title+'" — its visits stay on your map',()=>{put('trips',t).then(()=>vs.forEach(v=>put('visits',v)))})});
   }
   if(tab==='stats'){
     const st=S.stats;if(!st){pb.innerHTML='';return}
@@ -637,10 +704,10 @@ function renderPanel(){const pb=$('#pb');
     ${[['places','Places','name, category, lon/lat, country, city'],['visits','Visits','what, when (day/month/year), time, rating, notes, trip'],['trips','Trips','title, start/end, notes, colour']].map(([k,l,d])=>`<div class="vis"><div class="h"><span>${l}</span><span class="m">${S2[k].size} records</span></div><div class="m">${d}</div></div>`).join('')}
     <h3>Export</h3><div class="row"><button class="btn p" id="xg">GeoJSON (.json)</button><button class="btn" id="xc">CSV</button><button class="btn" id="xcp">Copy JSON</button></div><p class="note">The GeoJSON opens in QGIS or any GIS tool, and also carries the three tables so it can be imported back here.</p>
     <h3>Import</h3><label class="btn" style="cursor:pointer">Import an Unwrapped World file<input type="file" accept=".json,.geojson,application/json" id="imp" hidden></label><p class="note" id="impMsg">Records with the same ID are updated; nothing is deleted.</p>
-    <p class="note" style="margin-top:18px">${S.store?.kind==='db'?'Saved to your Claude account. Each person who opens this page gets their own private map.':'Kept in this browser only.'}</p>`;
+    <p class="note" style="margin-top:18px">${S.store?.kind==='db'?'Saved to your Claude account. Each person who opens this page gets their own private map.':S.store?.kind==='sb'?'Saved to your Unwrapped World account. Only you can see it.':'Kept in this browser only. Sign in to keep it in an account.'}</p>`;
     $('#xg').onclick=()=>exportFile('json');$('#xc').onclick=()=>exportFile('csv');
     $('#xcp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(geojson(),null,1));toast('Copied your map as GeoJSON')}catch(e){toast('Copy was blocked by the browser')}};
-    $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());const t=j.unwrapped_world||j.scratch_atlas;if(!t)throw new Error('This file has no Unwrapped World tables in it');let n=0;for(const k of KINDS)for(const o of t[k]||[]){if(o&&o.id){await put(k,o);n++}}$('#impMsg').textContent='Imported '+n+' records.'}catch(err){$('#impMsg').textContent=err.message}};
+    $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());const t=j.unwrapped_world||j.scratch_atlas;if(!t)throw new Error('This file has no Unwrapped World tables in it');let n=0;for(const k of ORDER)for(const o of t[k]||[]){if(o&&o.id){await put(k,o);n++}}$('#impMsg').textContent='Imported '+n+' records.'}catch(err){$('#impMsg').textContent=err.message}};
   }
 }
 function badges(){const st=S.stats,pc={};for(const p of S.places.values())pc[p.category]=(pc[p.category]||0)+1;const maxTrip=Math.max(0,...[...S.trips.values()].map(t=>[...S.visits.values()].filter(v=>v.trip_id===t.id).length));
@@ -751,7 +818,7 @@ function openPlace(id){if(innerWidth<=720)$('#panel').classList.add('hide');
     $('#card').innerHTML=`<div class="ch"><div class="k" style="display:flex;gap:8px;align-items:center">${icon(p.category)}${h(c.l)}</div><h2>${h(p.name)}</h2><div class="k">${h([p.city_id?cityName(p.city_id):'',cName(p.country)].filter(Boolean).join(', '))} · ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</div><button class="x" aria-label="Close" id="cx">✕</button></div>
     <div class="cb"><div class="row"><button class="btn p" id="av">Add another visit</button><button class="btn dg" id="dp">Delete place</button></div>${vs.map(visitRow).join('')}<a class="lnk" style="display:inline-block" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}" target="_blank" rel="noopener">Open in Google Maps ↗</a></div>`;
     $('#cx').onclick=closeCard;$('#av').onclick=()=>openForm({level:'place',place:p});
-    $('#dp').onclick=()=>{vs.forEach(v=>del('visits',v.id));del('places',p.id);closeCard();toast('Deleted '+p.name,()=>{put('places',p);vs.forEach(v=>put('visits',v))})};
+    $('#dp').onclick=()=>{vs.forEach(v=>del('visits',v.id));del('places',p.id);closeCard();toast('Deleted '+p.name,()=>{put('places',p).then(()=>vs.forEach(v=>put('visits',v)))})};
     wireRows();
   });
 }
@@ -889,6 +956,7 @@ function scratchHint(){if(S.mode!=='scratch')return;showHint('Rub a gold country
 function setMode(m){S.mode=m;const on=m==='scratch';$('#bScratch').classList.toggle('on',on);$('#bScratch').setAttribute('aria-checked',String(on));$('#map').classList.toggle('scratch',on);
   if(on){scratchHint();$('#welcome').classList.add('hide')}else{map.dragPan.enable();closeHint()}}
 $('#bScratch').onclick=()=>setMode(S.mode==='scratch'?'browse':'scratch');
+$('#bAcct').onclick=()=>acctDialog();
 $('#bAdd').onclick=()=>{if(S.mode==='scratch')setMode('browse');openForm()};
 $('#wS').onclick=()=>setMode('scratch');$('#wA').onclick=()=>openForm();
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(S.mode==='pick'){S.mode='browse';$('#map').classList.remove('pick');closeHint();$('#ov').classList.remove('hide');return}if(!$('#ov').classList.contains('hide')){closeForm();return}if(S.mode==='scratch'){setMode('browse');return}replaying=null;closeHint();if(map)drawTrips();closeCard()});
