@@ -462,7 +462,7 @@ function codeStep(em){const dl=$('#dlg');
   $('#aBack').onclick=e=>{e.preventDefault();acctDialog()};
   $('#aRe').onclick=e=>{e.preventDefault();acctDialog(em)}}
 /* Cloudflare Turnstile "are you human" check on the sign-in email; empty key = off */
-const TS_KEY='';
+const TS_KEY='0x4AAAAAAG1b5kgrOmKoCSZa';
 let tsP=null;function tsLoad(){if(window.turnstile)return Promise.resolve();if(tsP)return tsP;
   tsP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.async=true;sc.onload=()=>ok();sc.onerror=()=>{tsP=null;no(new Error('check failed to load'))};document.head.appendChild(sc)});return tsP}
 function acctDialog(prefill){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.store.user:null;
