@@ -918,7 +918,7 @@ function drawForm(){const d=$('#dlg');const fixed=!!(F.edit||(F.place&&F.level==
         body+=`<label class="f">Where</label>`;
         if(F.pos){const iso=pip(F.pos[0],F.pos[1]);const nc=S.cities.length?nearestCity(F.pos[0],F.pos[1]):null;body+=`<div class="pick"><span style="flex:1">${h(nc?'Near '+nc[1]+', ':'')}${h(iso?cName(iso):'Location set')}<br><span class="s">${F.pos[1].toFixed(5)}, ${F.pos[0].toFixed(5)}${F.src==='photo'?' · from photo':''}</span></span><button class="lnk" id="rp">Change</button></div>`}
         else body+=`<div class="loc"><button class="btn" id="pm">Pick on the map</button>${F.city?'<button class="btn" id="cc">Use the city centre</button>':''}<label class="btn" style="cursor:pointer">From a photo<input type="file" accept="image/*" id="ph" hidden></label></div>
-        <input class="in" id="co" style="margin-top:8px" placeholder="…or paste coordinates or a full map link" autocomplete="off"><p class="note">For an exact spot, paste a link from Google Maps or use a photo taken there. The globe has no street map yet, so map picks are approximate. In Google Maps, long-press a spot to get its coordinates.</p>`;
+        <input class="in" id="co" style="margin-top:8px" placeholder="…or paste a Google Maps link or coordinates" autocomplete="off"><p class="note">For an exact spot, paste a link from Google Maps or use a photo taken there. The globe has no street map yet, so map picks are approximate. In Google Maps, long-press a spot to get its coordinates.</p>`;
       }
     }
   }
@@ -946,7 +946,11 @@ function wireForm(){const d=$('#dlg');const on=(s,ev,fn)=>{const el=d.querySelec
   on('#aq','input',e=>{F.aq=e.target.value;const L=worldSearch(e.target.value).filter(r=>r.t==='city');$('#ar').innerHTML=resHTML(L,e.target.value);bindRes($('#ar'),L,r=>{sync();F.city=r.c;F.aq='';map.flyTo({center:[r.c[4],r.c[5]],zoom:Math.max(map.getZoom(),8),duration:RM?0:1200});drawForm()})});
   on('#achg','click',()=>{sync();F.city=null;drawForm()});
   on('#pm','click',()=>{sync();startPick()});on('#cc','click',()=>{sync();F.pos=[F.city[4],F.city[5]];F.src='city';drawForm()});on('#rp','click',()=>{sync();F.pos=null;drawForm()});
-  on('#co','change',e=>{const v=e.target.value;if(!v.trim())return;sync();const nm=shareName(v);if(nm&&!F.name){F.name=nm;const pn=$('#pn');if(pn)pn.value=nm}const p=parseCoords(v);if(p){F.pos=p;F.src='coords';drawForm()}else err(/goo\.gl|maps\.app|share\.google/.test(v)?(nm?'Got the name. ':'')+'Phone share links (maps.app.goo.gl) don\'t contain the location, and this version can\'t open them. In Google Maps, long-press the exact spot (or the place\'s pin) and copy the numbers shown at the top, like 32.0853, 34.7818, then paste them here.':'Couldn\'t find a location in that. Paste coordinates like 32.0853, 34.7818 or a full Google Maps, Apple Maps or OpenStreetMap link.')});
+  on('#co','paste',e=>setTimeout(()=>e.target.dispatchEvent(new Event('change')),0));
+  on('#co','change',e=>{const v=e.target.value;if(!v.trim()||v===F.lastCo)return;F.lastCo=v;sync();const nm=shareName(v);if(nm&&!F.name){F.name=nm;const pn=$('#pn');if(pn)pn.value=nm}const p=parseCoords(v);if(p){F.pos=p;F.src='coords';drawForm();return}
+    const short=v.match(/https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\/[^\s]+/i);
+    if(short&&S.sb){openShort(short[0],v);return}
+    err(short?(nm?'Got the name. ':'')+'Short share links (maps.app.goo.gl) can only be opened on unwrapped.world. Here, long-press the spot in Google Maps and paste the numbers shown at the top, like 32.0853, 34.7818.':'Couldn\'t find a location in that. Paste coordinates like 32.0853, 34.7818 or a Google Maps, Apple Maps or OpenStreetMap link.')});
   on('#co','paste',e=>setTimeout(()=>e.target.dispatchEvent(new Event('change')),0));
   on('#co','keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.dispatchEvent(new Event('change'))}});
   on('#ph','change',async e=>{const f=e.target.files[0];if(!f)return;sync();err('Reading the photo…');try{await needExifr();const g=await exifr.gps(f).catch(()=>null);const ok=g&&Number.isFinite(g.latitude)&&Number.isFinite(g.longitude)&&!(g.latitude===0&&g.longitude===0)&&Math.abs(g.latitude)<=90&&Math.abs(g.longitude)<=180;const x=await exifr.parse(f,{gps:false}).catch(()=>null);const dt=x?.DateTimeOriginal;if(dt instanceof Date&&!F.date){const p=n=>String(n).padStart(2,'0');F.date=dt.getFullYear()+'-'+p(dt.getMonth()+1)+'-'+p(dt.getDate());F.prec='day';F.time=p(dt.getHours())+':'+p(dt.getMinutes())}if(ok){F.pos=[g.longitude,g.latitude];F.src='photo';drawForm()}else{drawForm();err(g?'This photo\'s location was removed before it reached the page — phones often strip it when a photo is shared with a browser.'+(F.date?' The date and time were kept.':'')+' Try picking the photo through Files/Browse instead of the gallery, or paste the coordinates below.':'This photo has no location saved in it.'+(F.date?' The date and time were filled in.':''))}}catch(x){err(x.message||'Couldn\'t read that photo')}});
@@ -959,6 +963,15 @@ function parseCoords(s){s=String(s||'').trim();const D='(-?\\d{1,3}(?:\\.\\d+)?)
   let m=null;for(const r of pats){m=s.match(r);if(m)break}
   let lat,lon;if(m){lat=+m[1];lon=+m[2]}else{const h=s.match(/(\d+(?:\.\d+)?)\s*°?\s*([NS])[\s,]+(\d+(?:\.\d+)?)\s*°?\s*([EW])/i);if(!h)return null;lat=+h[1]*(/s/i.test(h[2])?-1:1);lon=+h[3]*(/w/i.test(h[4])?-1:1)}
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return null;return[lon,lat]}
+/* phone share links (maps.app.goo.gl) don't hold the location; our server opens them */
+async function openShort(link,raw){const co=$('#co');err('');if(co){co.disabled=true}const was=co?co.value:'';if(co)co.value='Opening the link…';
+  let r=null;try{const res=await fetch(SB_URL+'/functions/v1/resolve-link',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({u:link})});r=await res.json()}catch(e){r={error:'network'}}
+  if(!$('#co'))return;/* the form was closed meanwhile */
+  const c=$('#co');c.disabled=false;c.value=was;
+  if(r&&Number.isFinite(r.lat)&&Number.isFinite(r.lon)){
+    const nm=String(r.name||'').split(',')[0].trim();if(nm&&!F.name&&!/^-?\d/.test(nm)){F.name=nm.slice(0,120);const pn=$('#pn');if(pn)pn.value=F.name}
+    F.pos=[r.lon,r.lat];F.src='coords';drawForm();return}
+  err(r&&r.error==='network'?'Couldn\'t reach the server to open that link. Check your connection and try again.':'Couldn\'t find the location in that link. In Google Maps, long-press the spot and paste the numbers shown at the top, like 32.0853, 34.7818.')}
 function shareName(s){if(!/https?:\/\//.test(String(s)))return '';const t=String(s||'').split(/https?:\/\//)[0].split(/\n/)[0].replace(/[·|,–-]\s*$/,'').trim();return t.length>1&&t.length<90&&!/^-?\d/.test(t)?t:''}
 function startPick(){$('#ov').classList.add('hide');if(F.city)map.flyTo({center:[F.city[4],F.city[5]],zoom:Math.max(map.getZoom(),10),duration:RM?0:1200});else if(F.country)fly(F.country);S.mode='pick';$('#map').classList.add('pick');showHint('Click where it is on the map · Esc to cancel')}
 function pickDone(ll){S.mode='browse';$('#map').classList.remove('pick');closeHint();F.pos=[ll.lng,ll.lat];F.src='map';drawForm();$('#ov').classList.remove('hide')}
