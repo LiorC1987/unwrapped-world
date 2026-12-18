@@ -41,6 +41,7 @@ button{cursor:pointer;border:0;background:none}
 #labels span.v{font-weight:700;font-size:12px;color:#fffbe8}
 #labels span.y{font:700 12px/1.1 var(--f);color:#fff1b8;text-shadow:0 0 3px #0a2540,0 0 6px #0a2540,0 0 2px #000}
 #labels span.n{font-weight:500;font-size:10.5px;color:#eef3fb;opacity:.9;padding-left:9px}
+#labels span.n.big{font-weight:600;font-size:11.5px;opacity:1}
 #labels span.n::before{content:'';position:absolute;left:2px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:#eef3fb;box-shadow:0 0 0 1px #0a2540}
 #labels span.c{font:700 12px/1.1 var(--f);color:#4a3208;text-shadow:0 0 3px #f6e2a6,0 0 6px #f6e2a6;letter-spacing:.02em}
 </style>
@@ -701,18 +702,19 @@ function drawLabels(){if(!map){return}
   const yc=[],nc=[],mine=S.stats?.D.cities||new Set();
   for(const id of mine){const c=S.city.get(id);if(c)yc.push({name:c[1],pt:[c[4],c[5]],k:'y'})}
   if(S.cities&&z>=3.5){if(!S.cByCC){S.cByCC=new Map();for(const c of S.cities){if(!S.cByCC.has(c[2]))S.cByCC.set(c[2],[]);S.cByCC.get(c[2]).push(c)}}
-    const minPop=2e6*Math.pow(3,-(z-3.5));let bb=null;try{const b=map.getBounds();bb=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]}catch(e){}
+    const minPop=3e6*Math.pow(2.5,-(z-4));let bb=null;try{const b=map.getBounds();bb=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]}catch(e){}
     const inB=c=>!bb||z<5||(c[5]>=bb[1]&&c[5]<=bb[3]&&(bb[0]<=bb[2]?c[4]>=bb[0]&&c[4]<=bb[2]:c[4]>=bb[0]||c[4]<=bb[2]));
-    for(const cc of S.revealed)for(const c of S.cByCC.get(cc)||[]){if(c[3]<minPop)break;if(!mine.has(c[0])&&inB(c))nc.push({name:c[1],pt:[c[4],c[5]],k:'n',pop:c[3]})}
+    for(const cc of S.revealed)for(const c of S.cByCC.get(cc)||[]){if(c[3]<minPop)break;if(!mine.has(c[0])&&inB(c))nc.push({name:c[1],pt:[c[4],c[5]],k:'n',cls:c[3]>=1e6?'n big':'n',pop:c[3]})}
     nc.sort((a,b)=>b.pop-a.pop);nc.length=Math.min(nc.length,300)}
   const cv=cand.filter(o=>o.k==='v'),rest=cand.filter(o=>o.k!=='v');
   const all=[...yc,...cv,...(z>=5?[...nc,...rest]:[...rest,...nc])];
-  for(const o of all){if(out.length>=140)break;if(!o.name)continue;
+  const maxN=Math.max(6,Math.round(W*H/60000));let nN=0;
+  for(const o of all){if(out.length>=140)break;if(!o.name)continue;if(o.k==='n'&&nN>=maxN)continue;
     if(o.pt){const[lon,lat]=o.pt;const cs=Math.sin(ctr.lat*R)*Math.sin(lat*R)+Math.cos(ctr.lat*R)*Math.cos(lat*R)*Math.cos((lon-ctr.lng)*R);if(cs<.3)continue;
       const p=map.project([lon,lat]);if(p.x<10||p.y<64||p.x>W-10||p.y>H-90)continue;
       const tw=Math.min(160,o.name.length*(o.k==='y'?7.2:6.2)+(o.k==='y'?6:14)),x0=o.k==='y'?p.x+8:p.x-4;
-      const rect=[x0,p.y-8,x0+tw,p.y+8];if(placed.some(q=>rect[0]<q[2]&&rect[2]>q[0]&&rect[1]<q[3]&&rect[3]>q[1]))continue;
-      placed.push(rect);out.push([o,p]);continue}
+      const rect=[x0,p.y-8,x0+tw,p.y+8],pd=o.k==='n'?[x0-30,p.y-22,x0+tw+30,p.y+22]:rect;if(placed.some(q=>pd[0]<q[2]&&pd[2]>q[0]&&pd[1]<q[3]&&pd[3]>q[1]))continue;
+      placed.push(rect);out.push([o,p]);if(o.k==='n')nN++;continue}
     if(!o.lp||!o.lp.pt)continue;const[lon,lat]=o.lp.pt;
     const cs=Math.sin(ctr.lat*R)*Math.sin(lat*R)+Math.cos(ctr.lat*R)*Math.cos(lat*R)*Math.cos((lon-ctr.lng)*R);if(cs<.3)continue;/* far side of the globe */
     const p=map.project([lon,lat]);if(p.x<10||p.y<64||p.x>W-10||p.y>H-90)continue;
@@ -722,7 +724,7 @@ function drawLabels(){if(!map){return}
     const rect=[p.x-tw/2,p.y-8,p.x+tw/2,p.y+8];if(placed.some(q=>rect[0]<q[2]&&rect[2]>q[0]&&rect[1]<q[3]&&rect[3]>q[1]))continue;
     placed.push(rect);out.push([o,p])}
   while(pool.length<out.length){const e=document.createElement('span');LBL.appendChild(e);pool.push(e)}
-  pool.forEach((e,i)=>{const o=out[i];if(!o){e.style.display='none';return}e.style.display='';if(e.textContent!==o[0].name)e.textContent=o[0].name;e.className=o[0].k;e.style.transform=o[0].k==='y'?`translate(${o[1].x+8}px,${o[1].y}px) translate(0,-50%)`:o[0].k==='n'?`translate(${o[1].x-4}px,${o[1].y}px) translate(0,-50%)`:`translate(${o[1].x}px,${o[1].y}px) translate(-50%,-50%)`})}
+  pool.forEach((e,i)=>{const o=out[i];if(!o){e.style.display='none';return}e.style.display='';if(e.textContent!==o[0].name)e.textContent=o[0].name;e.className=o[0].cls||o[0].k;e.style.transform=o[0].k==='y'?`translate(${o[1].x+8}px,${o[1].y}px) translate(0,-50%)`:o[0].k==='n'?`translate(${o[1].x-4}px,${o[1].y}px) translate(0,-50%)`:`translate(${o[1].x}px,${o[1].y}px) translate(-50%,-50%)`})}
 function addRegions(topo){
   const fc=topojson.feature(topo,topo.objects.regions);
   for(const f of fc.features){const pr=f.properties;if(!pr.name)pr.name='Other areas of '+cName(pr.cc);S.regions.set(pr.code,{code:pr.code,name:pr.name,cc:pr.cc,g:f.geometry,bb:bbox(f.geometry),k:key(pr.name)});if(!S.rByCC.has(pr.cc))S.rByCC.set(pr.cc,[]);S.rByCC.get(pr.cc).push(pr.code)}
