@@ -274,6 +274,8 @@ details.more summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 
 <style>
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:40;background:#f4efe2;color:#0c1628;border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;font-weight:600;box-shadow:0 10px 30px #0009;max-width:92vw}
+.legal{position:fixed;right:14px;bottom:22px;z-index:7;font-size:12px;color:var(--mute)}.legal a{color:var(--mute);text-decoration:none}.legal a:hover{color:var(--ink);text-decoration:underline}
+@media(max-width:720px){.legal{right:auto;left:12px;bottom:auto;top:44px;font-size:11px;opacity:.7}}
 #toast span{flex:1}#toast button{flex:none;background:#0c1628;color:#fff;border-radius:10px;min-height:36px;padding:0 12px;font-weight:600}
 #banner{position:fixed;left:12px;bottom:88px;z-index:9;font-size:13px;color:var(--mute);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;max-width:60vw}
 @media(max-width:720px){#banner{display:none}}
@@ -289,6 +291,7 @@ details.more summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 .welcome .row{justify-content:center}
 </style>
 <div id="toast" class="hide" role="status"></div>
+<nav class="legal" aria-label="Legal"><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></nav>
 <div id="banner" class="hide"></div>
 <div class="welcome hide" id="welcome">
   <h2>Your world is still under the foil</h2>
