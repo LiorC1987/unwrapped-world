@@ -84,6 +84,9 @@ button{cursor:pointer;border:0;background:none}
 .db.add{background:var(--pink);color:#fff}
 .db.add:hover{background:#ff7aa0}
 .db.on2{color:var(--gold)}
+.in.code{font-size:24px;letter-spacing:.35em;text-align:center;font-variant-numeric:tabular-nums}
+#dlg .note a{color:var(--gold)}
+.ts:not(:empty){margin:10px 0 2px;min-height:65px}
 .db{white-space:nowrap}
 @media(max-width:520px){.db{padding:0 13px}.db .lbl{display:none}.db.add .lbl,#bScratch .lbl{display:inline}.db .w{display:none}}
 .hint{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:11;background:#000c;border:1px solid var(--line);padding:8px 16px;border-radius:999px;font-size:14px;color:var(--ink);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
@@ -408,24 +411,51 @@ function offerMove(user){const d=deviceData();if(!d)return;const n={places:Objec
       $('#ov').classList.add('hide');toast('Moved '+isos.size+(isos.size===1?' country':' countries')+' and '+n.places+(n.places===1?' place':' places')+' into your account')}
     catch(e){b.disabled=false;b.textContent='Try again';$('#er').textContent='Couldn\'t move everything: '+(e?.message||e)}}}
 /* sign-in and account dialogs */
-function acctDialog(){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.store.user:null;
+/* after the email goes out: tap the link on this device, or type the code from any device */
+function codeStep(em){const dl=$('#dlg');
+  dl.querySelector('.dbd').innerHTML=`<p style="margin:0 0 8px">We sent an email to <b id="aSent"></b>.</p>
+  <p class="note" style="margin-top:0">Tap the link in it if you're reading it on this device. Reading it somewhere else? Type the code from the email here.</p>
+  <label class="f" for="aCode">Code</label><input class="in code" id="aCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
+  <p class="note">It can take a minute to arrive; check spam if it doesn't. <a href="#" id="aRe">Send a new email</a> · <a href="#" id="aBack">Use another email</a></p><div class="err" id="er"></div>`;
+  $('#aSent').textContent=em;
+  dl.querySelector('.df').innerHTML='<button class="btn" id="fc">Close</button><button class="btn p" id="aVer" disabled>Sign in</button>';
+  $('#fc').onclick=()=>$('#ov').classList.add('hide');
+  const inp=$('#aCode'),btn=$('#aVer');setTimeout(()=>inp.focus(),30);
+  const clean=()=>inp.value.replace(/\D/g,'');
+  inp.oninput=()=>{const c=clean();if(inp.value!==c)inp.value=c;btn.disabled=c.length<6;$('#er').textContent=''};
+  const verify=async()=>{const c=clean();if(c.length<6)return;btn.disabled=true;btn.textContent='Checking…';
+    const{error}=await S.sb.auth.verifyOtp({email:em,token:c,type:'email'});
+    if(error){btn.disabled=false;btn.textContent='Sign in';$('#er').textContent=/expired|invalid/i.test(error.message)?'That code is wrong or has expired. Check the newest email, or send a new one.':/rate|too many/i.test(error.message)?'Too many tries. Please wait a little and try again.':'Couldn\'t sign in: '+error.message;return}
+    $('#ov').classList.add('hide');toast('Signed in as '+em)};
+  btn.onclick=verify;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();verify()}};
+  $('#aBack').onclick=e=>{e.preventDefault();acctDialog()};
+  $('#aRe').onclick=e=>{e.preventDefault();acctDialog(em)}}
+/* Cloudflare Turnstile "are you human" check on the sign-in email; empty key = off */
+const TS_KEY='';
+let tsP=null;function tsLoad(){if(window.turnstile)return Promise.resolve();if(tsP)return tsP;
+  tsP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.async=true;sc.onload=()=>ok();sc.onerror=()=>{tsP=null;no(new Error('check failed to load'))};document.head.appendChild(sc)});return tsP}
+function acctDialog(prefill){const dl=$('#dlg');const u=S.store?.kind==='sb'?S.store.user:null;
   if(u){dl.innerHTML=`<div class="dh"><h2 id="dT">Your account</h2><button class="x" aria-label="Close" id="fx0">✕</button></div><div class="dbd"><p style="margin:0">Signed in as <b id="aEm"></b></p><p class="note">Your map is saved to your account and shows on every device you sign in on.</p></div><div class="df"><button class="btn dg" id="aOut">Sign out</button><button class="btn p" id="fc">Done</button></div>`;
     $('#aEm').textContent=u.email||'';$('#ov').classList.remove('hide');
     $('#fx0').onclick=$('#fc').onclick=()=>$('#ov').classList.add('hide');
     $('#aOut').onclick=async()=>{await S.sb.auth.signOut();$('#ov').classList.add('hide');closeCard();toast('Signed out — your map stays safe in your account')};return}
   dl.innerHTML=`<div class="dh"><h2 id="dT">Keep your map in your account</h2><button class="x" aria-label="Close" id="fx0">✕</button></div>
-  <div class="dbd"><p style="margin:0 0 6px">Sign in to save your map and see it on every device. No password: we email you a link.</p>
+  <div class="dbd"><p style="margin:0 0 6px">Sign in to save your map and see it on every device. No password: we email you a link and a code.</p>
   <label class="f" for="aMail">Email</label><input class="in" id="aMail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
-  <p class="note">Anything already on this device can move into your account after you sign in.</p><div class="err" id="er"></div></div>
-  <div class="df"><button class="btn" id="fc">Cancel</button><button class="btn p" id="aGo">Email me a link</button></div>`;
-  $('#ov').classList.remove('hide');setTimeout(()=>$('#aMail').focus(),30);
+  <div id="aTs" class="ts"></div><p class="note">Anything already on this device can move into your account after you sign in.</p><div class="err" id="er"></div></div>
+  <div class="df"><button class="btn" id="fc">Cancel</button><button class="btn p" id="aGo">Email me</button></div>`;
+  $('#ov').classList.remove('hide');if(prefill)$('#aMail').value=prefill;setTimeout(()=>$('#aMail').focus(),30);
+  let tok=null,wid=null;
+  if(TS_KEY)tsLoad().then(()=>{if(!document.body.contains($('#aTs')))return;wid=turnstile.render('#aTs',{sitekey:TS_KEY,theme:'dark',size:'flexible',callback:t=>{tok=t;$('#er').textContent=''},'expired-callback':()=>{tok=null},'error-callback':()=>{tok=null}})}).catch(()=>{$('#er').textContent='The human check couldn\'t load. Check your connection and try again.'});
   $('#fx0').onclick=$('#fc').onclick=()=>$('#ov').classList.add('hide');
   const go=async()=>{const em=$('#aMail').value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){$('#er').textContent='Enter a valid email address.';return}
+    if(TS_KEY&&!tok){$('#er').textContent='Please finish the human check first.';return}
     const b=$('#aGo');b.disabled=true;b.textContent='Sending…';$('#er').textContent='';
-    const{error}=await S.sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}});
-    if(error){b.disabled=false;b.textContent='Email me a link';$('#er').textContent=/rate|too many/i.test(error.message)?'Too many sign-in emails were sent recently. Please try again in a little while.':/not authorized|unauthorized/i.test(error.message)?'Sign-in emails can\'t be sent to this address yet.':'Couldn\'t send the email: '+error.message;return}
-    dl.querySelector('.dbd').innerHTML=`<p style="margin:0 0 8px">Check your inbox at <b id="aSent"></b>.</p><p class="note">Open the link in this browser to sign in. It can take a minute to arrive; check spam if it doesn't.</p>`;$('#aSent').textContent=em;
-    dl.querySelector('.df').innerHTML='<button class="btn p" id="fc">OK</button>';$('#fc').onclick=()=>$('#ov').classList.add('hide')};
+    const opt={emailRedirectTo:location.origin+location.pathname};if(tok)opt.captchaToken=tok;
+    const{error}=await S.sb.auth.signInWithOtp({email:em,options:opt});
+    if(TS_KEY&&window.turnstile&&wid!==null){tok=null;try{turnstile.reset(wid)}catch(e){}}
+    if(error){b.disabled=false;b.textContent='Email me';$('#er').textContent=/captcha/i.test(error.message)?'The human check didn\'t go through. Please try it again.':/rate|too many/i.test(error.message)?'Too many sign-in emails were sent recently. Please try again in a little while.':/not authorized|unauthorized/i.test(error.message)?'Sign-in emails can\'t be sent to this address yet.':'Couldn\'t send the email: '+error.message;return}
+    codeStep(em)};
   $('#aGo').onclick=go;$('#aMail').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}}}
 function banner(t){const b=$('#banner');b.textContent=t;b.classList.remove('hide')}
 

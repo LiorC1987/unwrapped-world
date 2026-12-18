@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Sign in to Unwrapped World</title>
+</head>
+<body style="margin:0;padding:0;background:#0a1324;">
+<div style="display:none;max-height:0;overflow:hidden;">Your sign-in code is {{ .Token }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0a1324;">
+<tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;background:#111c33;border-radius:18px;border:1px solid #24314d;">
+<tr><td style="height:8px;background:#e2b857;background-image:linear-gradient(90deg,#a67c25,#f3d98b,#e2b857,#a67c25);border-radius:18px 18px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
+<tr><td style="padding:28px 32px 8px;font-family:Arial,Helvetica,sans-serif;">
+<div style="font-size:22px;font-weight:bold;color:#f4efe2;">Unwrapped <span style="color:#e2b857;">World</span></div>
+</td></tr>
+<tr><td style="padding:8px 32px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;color:#d5dceb;">
+Tap the button to sign in and get back to your map.
+</td></tr>
+<tr><td align="center" style="padding:24px 32px;">
+<a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#e2b857;color:#1a1204;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;text-decoration:none;padding:14px 32px;border-radius:12px;">Sign in</a>
+</td></tr>
+<tr><td style="padding:0 32px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#9fb0c8;">
+Signing in on a different device? Type this code there instead:
+</td></tr>
+<tr><td align="center" style="padding:14px 32px 24px;">
+<div style="display:inline-block;font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:bold;letter-spacing:8px;color:#f4efe2;background:#0a1324;border:1px solid #24314d;border-radius:12px;padding:12px 20px 12px 28px;">{{ .Token }}</div>
+</td></tr>
+<tr><td style="padding:0 32px 28px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;color:#7d8ba3;border-top:1px solid #24314d;padding-top:18px;">
+The link and code work once and expire in an hour. If you didn't ask to sign in, you can ignore this email: nothing will change.
+</td></tr>
+</table>
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#5d6a82;padding-top:16px;"><a href="https://unwrapped.world" style="color:#7d8ba3;text-decoration:none;">unwrapped.world</a></div>
+</td></tr>
+</table>
+</body>
+</html>
