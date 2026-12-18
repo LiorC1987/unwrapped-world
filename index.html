@@ -7,7 +7,7 @@
 <meta name="description" content="Unwrapped World is a digital scratch map: scratch off the countries and regions you have visited and pin the cities, restaurants and sights inside them.">
 <meta property="og:title" content="Unwrapped World">
 <meta property="og:description" content="A digital scratch map of everywhere you have been — from countries down to the street-food stall.">
-<link rel="icon" href="icons/logo.svg" type="image/svg+xml"><link rel="icon" href="icons/logo-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta property="og:image" content="https://unwrapped.world/icons/logo-512.png">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml"><link rel="icon" href="icons/logo-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#050913"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Unwrapped"><meta property="og:image" content="https://unwrapped.world/icons/logo-512.png">
 <meta name="claude:search" content="Unwrapped World is a digital scratch map of the world on a spinning globe. Countries start covered in gold foil and you scratch them off to reveal colour, then pin the cities, restaurants, cafés and sights you visited, with optional dates, times, ratings and trips. It works like a travel journal and visited-countries tracker, with stats, badges, animated trip replays and data export.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -150,7 +150,7 @@ body.ro #bScratch,body.ro #bAdd,body.ro #bAcct,body.ro #welcome,body.ro #tpill,b
 .hb:hover{background:#16233d}
 </style>
 <div class="msr"><div class="sr"><input class="srch" id="ws" placeholder="Search a country or city" autocomplete="off" aria-label="Search the world"><button class="hb" id="bHelp" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Guide</span></button><button class="hb" id="bExplore" aria-label="Explore maps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span class="xl">Explore</span></button></div><div class="res drop hide" id="wr"></div>
-<div class="gmenu drop hide" id="gMenu"><button data-g="map"><b>Marking your map</b><small>Regular and scratch mode, regions, adding places · 6 steps</small></button><button data-g="journal"><b>Using your Journal</b><small>Places, visits, trips, stats and your data · 6 steps</small></button></div></div>
+<div class="gmenu drop hide" id="gMenu"><button data-g="map"><b>Marking your map</b><small>Regular and scratch mode, regions, adding places · 6 steps</small></button><button data-g="journal"><b>Using your Journal</b><small>Places, visits, trips, stats and your data · 6 steps</small></button><button class="hide" id="gInstall"><b>Install the app</b><small>Add Unwrapped World to your home screen</small></button></div></div>
 
 <style>
 .sheet{position:fixed;z-index:14;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px);border-radius:20px;box-shadow:0 20px 60px #000a;display:flex;flex-direction:column;overflow:hidden}
@@ -1544,6 +1544,11 @@ $('#gd').addEventListener('click',e=>{if(e.target.id==='gd')closeGuide()});
 /* first visit on this device with an empty map: show the tour once */
 var gAuto=false;function maybeGuide(){if(gAuto||S.view)return;gAuto=true;let seen=false;try{seen=!!localStorage.getItem('uw-guide-seen')}catch(e){seen=true}
   if(!seen&&!S.visits.size)setTimeout(()=>{if($('#ov').classList.contains('hide')&&S.mode==='browse')openGuide('map',0)},700)}
+/* installable app: register the service worker and offer "Install the app" when the browser allows it */
+if(typeof claude==='undefined'&&'serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+{let ip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('#gInstall').classList.remove('hide')});
+  addEventListener('appinstalled',()=>{ip=null;$('#gInstall').classList.add('hide');toast('Installed. Find Unwrapped World on your home screen')});
+  $('#gInstall').onclick=async()=>{closeGMenu();if(!ip)return;ip.prompt();try{await ip.userChoice}catch(e){}ip=null;$('#gInstall').classList.add('hide')}}
 {const ws=$('#ws'),ph=()=>{ws.placeholder=innerWidth<=520?'Search':'Search a country or city'};ph();addEventListener('resize',ph)}
 if(!STREETS_OK)$('#bExplore').classList.add('hide');$('#bExplore').onclick=()=>{if(S.sb)exploreDialog()};
 if(STREETS_OK){$('#sbox').classList.remove('hide');$('#bStreets').onclick=()=>setStreets($('#bStreets').getAttribute('aria-pressed')!=='true')}
