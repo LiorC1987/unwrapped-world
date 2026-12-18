@@ -636,7 +636,8 @@ function unscratchRegion(code){if(S.pend.has('u'+code))return;const name=rName(c
 function unscratchCountry(iso){if(S.pend.has('u'+iso))return;const all=[...S.visits.values()].filter(v=>v.country===iso);const own=all.filter(v=>v.level==='country');
   if(!own.length||own.length<all.length){toast(cName(iso)+' has places or regions in it — open its card to change them');return}
   S.pend.add('u'+iso);setTimeout(()=>S.pend.delete('u'+iso),3000);own.forEach(v=>del('visits',v.id));toast('Unscratched '+cName(iso),()=>own.forEach(v=>put('visits',v)))}
-const regionHere=pt=>map.getZoom()>=RZ&&map.getLayer('rdim')?map.queryRenderedFeatures(pt,{layers:['rdim']})[0]:null;
+/* regions only exist for countries you've scratched: on a foil country the pointer sees the country */
+const regionHere=pt=>{if(map.getZoom()<RZ||!map.getLayer('rdim'))return null;return map.queryRenderedFeatures(pt,{layers:['rdim']}).find(f=>S.revealed.has(f.properties.cc))||null};
 
 /* hover + tooltip */
 let hov=null;const tip=document.createElement('div');tip.style.cssText='position:fixed;z-index:13;pointer-events:none;background:#000d;color:#fff;padding:5px 10px;border-radius:8px;font-size:13px;font-weight:600;display:none;white-space:nowrap';document.body.appendChild(tip);
