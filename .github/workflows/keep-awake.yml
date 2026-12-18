@@ -1,0 +1,50 @@
+# Keeps the Supabase free project from pausing (it pauses after about a week with too little
+# database activity), and keeps this repository active so GitHub doesn't switch the
+# schedule off after 60 quiet days.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "17 3 */2 * *"   # every second day, 03:17 UTC
+  workflow_dispatch:          # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the database one harmless question
+        env:
+          SB_URL: https://pklmbmazislniqgcunxe.supabase.co
+          SB_KEY: sb_publishable_Rz_eTQxBCYJSpwvPJzxjiw_U-54Mstj
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /tmp/out -w '%{http_code}' -X POST "$SB_URL/rest/v1/rpc/get_shared_map" \
+              -H "apikey: $SB_KEY" -H "Content-Type: application/json" \
+              -d '{"p_username":"keepalive_ping"}')
+            echo "attempt $i: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "Supabase didn't answer. If the project was paused, resume it in the Supabase dashboard."
+          exit 1
+
+  heartbeat:
+    runs-on: ubuntu-latest
+    needs: ping
+    if: always()
+    steps:
+      - uses: actions/checkout@v4
+      - name: Save the date on the 1st-2nd of each month (keeps the schedule switched on)
+        run: |
+          day=$(date -u +%d)
+          if [ "$day" -le 2 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            date -u +%Y-%m-%dT%H:%MZ > .github/heartbeat
+            git config user.name "keep-awake"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/heartbeat
+            git commit -m "heartbeat" || exit 0
+            git push
+          fi
