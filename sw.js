@@ -2,7 +2,7 @@
    Pages always come from the network first (so updates show at once), with the last
    copy as a fallback offline. The site's own data files are served from cache and
    refreshed in the background. Other sites (map tiles, sign-in, database) are never touched. */
-const CACHE = 'uw-v2';
+const CACHE = 'uw-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -22,7 +22,8 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       try {
-        const res = await fetch(req);
+        /* no-cache: always ask GitHub whether the page changed, instead of reusing a copy for up to 10 minutes */
+        const res = await fetch(url.href, { cache: 'no-cache', credentials: 'same-origin' });
         if (res.ok) (await caches.open(CACHE)).put('/', res.clone());
         return res;
       } catch (err) {
@@ -35,7 +36,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(req);
-    const fresh = fetch(req).then((res) => {
+    const fresh = fetch(req, { cache: 'no-cache' }).then((res) => {
       if (res.ok) cache.put(req, res.clone());
       return res;
     }).catch(() => hit);
