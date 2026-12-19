@@ -58,8 +58,10 @@ button{cursor:pointer;border:0;background:none}
 .chip{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);border-radius:999px;padding:7px 14px;font-size:14px;color:var(--mute);white-space:nowrap}
 .chip strong{color:var(--ink);font:700 16px var(--d);margin-right:5px}
 .chip.g strong{color:var(--gold)}
-@media(max-width:480px){.chip.opt2{display:none}}
-@media(max-width:640px){.chips{gap:6px}.chip{padding:5px 10px;font-size:12px}.chip strong{font-size:13px}.chip.opt{display:none}}
+
+@media(max-width:640px){.chips{gap:6px}.chip{padding:5px 10px;font-size:12px}.chip strong{font-size:13px}.chip.opt{display:none}
+  /* phones: counters sit in one row under the search bar instead of stacking over it */
+  .chips{position:fixed;top:114px;left:12px;right:12px;margin:0;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;pointer-events:auto}.chips::-webkit-scrollbar{display:none}.chip.opt2{display:inline-block}.tpill{top:152px}}
 </style>
 <header class="top">
   <div class="brand"><img class="bmark" src="icons/logo.svg" alt="" width="30" height="30">Unwrapped <b>World</b></div>
@@ -142,7 +144,7 @@ body.ro #bScratch,body.ro #bAdd,body.ro #bAcct,body.ro #welcome,body.ro #tpill,b
 .sr{display:flex;gap:8px}.sr .srch{flex:1;min-width:0}
 .hb{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 14px 0 11px;border-radius:12px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);font-weight:600;font-size:14px;color:var(--gold);transition:background .2s}
 .hb svg{width:19px;height:19px}
-#bExplore.hide{display:none}@media(max-width:520px){.hb .xl{display:none}#bExplore{padding:0 12px}}
+#bExplore.hide{display:none}@media(max-width:520px){.hb{padding:0 12px 0 10px}}
 .xgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:10px}
 .xcard{display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#ffffff08;min-height:44px}.xcard:hover{background:#ffffff12;border-color:#e2b85766}
 .xcard b{font-size:16px}.xcard .s{color:var(--mute);font-size:13px}.xcard .c{font-size:13px;color:#c9d3e4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
