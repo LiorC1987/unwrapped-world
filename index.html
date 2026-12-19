@@ -387,15 +387,33 @@ function loadTowns(){if(S.townsP)return S.townsP;S.townsLoading=true;
     S.cities=S.cities.concat(t);S.cityReg.clear();S.townsLoading=false;S.rerunSearch();for(const id of ['cq','aq','rq'])document.getElementById(id)?.dispatchEvent(new Event('input'))})
     .catch(()=>{S.townsLoading=false;S.townsP=null});return S.townsP}
 document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches('#ws,#cq,#aq,#rq,#q'))loadTowns()});
-function worldSearch(q,n=8){const k=key(q);if(k.length<2)return[];const out=[],seen=new Set();const add=o=>{const id=o.t+(o.iso||o.code||o.c[0]);if(!seen.has(id)){seen.add(id);out.push(o)}};
-  [...S.meta.values()].filter(m=>m.k.startsWith(k)||m.iso.toLowerCase()===k).sort((a,b)=>((b.k===k)-(a.k===k))||a.name.length-b.name.length).forEach(m=>add({t:'country',iso:m.iso,name:m.name,sub:m.cont}));
-  for(const r of S.regions.values()){if(out.length>=n)break;if(r.k.startsWith(k))add({t:'region',code:r.code,name:r.name,sub:cName(r.cc)})}
-  for(const c of S.cities){if(out.length>=n)break;if(c.k.startsWith(k)||(c.ak&&c.ak.startsWith(k)))add({t:'city',c,name:c[1],sub:cName(c[2])})}
-  if(out.length<n&&k.length>2){for(const m of S.meta.values())if(m.k.includes(k))add({t:'country',iso:m.iso,name:m.name,sub:m.cont});for(const c of S.cities){if(out.length>=n)break;if(c.k.includes(k))add({t:'city',c,name:c[1],sub:cName(c[2])})}}
+/* "Pai Thailand", "Pai, Thailand", "Pai, TH": a country at the end narrows the search to it */
+const CTRY_ALIAS={usa:'US',america:'US',unitedstatesofamerica:'US',uk:'GB',england:'GB',scotland:'GB',wales:'GB',britain:'GB',greatbritain:'GB',northernireland:'GB',uae:'AE',emirates:'AE',holland:'NL',czechrepublic:'CZ',czech:'CZ',korea:'KR',southkorea:'KR',northkorea:'KP',russia:'RU',drc:'CD',ivorycoast:'CI',cotedivoire:'CI',burma:'MM',vatican:'VA',palestine:'PS',macau:'MO',taiwan:'TW'};
+function qualSplit(q){const ms=[...S.meta.values()];
+  const find=(t,iso)=>{const k=key(t);if(k.length<2)return null;
+    for(const m of ms)if(m.k===k||(iso&&m.iso.toLowerCase()===k))return m.iso;
+    if(CTRY_ALIAS[k]&&S.meta.has(CTRY_ALIAS[k]))return CTRY_ALIAS[k];
+    if(/^[A-Z]{2}$/.test(t.trim())&&S.meta.has(t.trim()))return t.trim();
+    if(k.length>=4){const c=ms.filter(m=>m.k.startsWith(k)).sort((a,b)=>a.name.length-b.name.length);if(c.length)return c[0].iso}return null};
+  const ci=q.lastIndexOf(',');if(ci>0&&key(q.slice(0,ci)).length>=2){const cc=find(q.slice(ci+1),true);if(cc)return{q:q.slice(0,ci),cc}}
+  const w=q.trim().split(/\s+/);for(let i=1;i<w.length;i++){if(key(w.slice(0,i).join(' ')).length<2)continue;const cc=find(w.slice(i).join(' '),false);if(cc)return{q:w.slice(0,i).join(' '),cc}}
+  return null}
+function worldSearch(q,n=8){const qs=qualSplit(q);if(qs){const r=searchIn(qs.q,n,qs.cc);if(r.length)return r}return searchIn(q,n)}
+function searchIn(q,n,cc){const k=key(q);if(k.length<2)return[];const out=[],seen=new Set();const add=o=>{const id=o.t+(o.iso||o.code||o.c[0]);if(!seen.has(id)){seen.add(id);out.push(o)}};
+  const inC=c=>!cc||c===cc,city=c=>add({t:'city',c,name:c[1],sub:cName(c[2])});
+  if(!cc)[...S.meta.values()].filter(m=>m.k.startsWith(k)||m.iso.toLowerCase()===k).sort((a,b)=>((b.k===k)-(a.k===k))||a.name.length-b.name.length).forEach(m=>add({t:'country',iso:m.iso,name:m.name,sub:m.cont}));
+  /* exact names first, so a small town called exactly what you typed beats bigger places that merely start with it */
+  for(const c of S.cities){if(out.length>=n)break;if((c.k===k||c.ak===k)&&inC(c[2]))city(c)}
+  for(const r of S.regions.values()){if(out.length>=n)break;if(r.k===k&&inC(r.cc))add({t:'region',code:r.code,name:r.name,sub:cName(r.cc)})}
+  for(const r of S.regions.values()){if(out.length>=n)break;if(r.k.startsWith(k)&&inC(r.cc))add({t:'region',code:r.code,name:r.name,sub:cName(r.cc)})}
+  for(const c of S.cities){if(out.length>=n)break;if((c.k.startsWith(k)||(c.ak&&c.ak.startsWith(k)))&&inC(c[2]))city(c)}
+  if(out.length<n&&k.length>2){if(!cc)for(const m of S.meta.values())if(m.k.includes(k))add({t:'country',iso:m.iso,name:m.name,sub:m.cont});for(const c of S.cities){if(out.length>=n)break;if(c.k.includes(k)&&inC(c[2]))city(c)}}
   return out.slice(0,n)}
 function resHTML(list,q){const st=S.cities.length&&S.townsLoading&&key(q).length>1?'<div class="note" style="padding:6px 12px">Also searching small towns…</div>':!S.cities.length?`<div class="note" style="padding:6px 12px">${S.citiesErr?'Cities couldn\'t load — reload the page to search cities.':'Cities are still loading…'}</div>`:'';
+  const nm=list.filter(r=>r.t==='city').map(r=>r.c.k),dup=!qualSplit(q)&&nm.some((x,i)=>nm.indexOf(x)!==i);
+  const tip=dup?'<div class="note" style="padding:6px 12px">Tip: add the country to narrow it down, like “Pai Thailand”.</div>':'';
   if(!list.length)return key(q).length<2?st:`<div class="note" style="padding:8px 12px">No country or city matches "${h(q)}".</div>`+st;
-  return list.map((r,i)=>`<button data-i="${i}"><span><span class="ty">${r.t==='city'?(r.c[3]<15000?'TOWN':'CITY'):r.t==='region'?'REGION':'COUNTRY'}</span>${h(r.name)}</span><span class="s">${h(r.sub)}${r.t==='country'&&S.revealed.has(r.iso)?' · scratched':''}</span></button>`).join('')+st}
+  return list.map((r,i)=>`<button data-i="${i}"><span><span class="ty">${r.t==='city'?(r.c[3]<15000?'TOWN':'CITY'):r.t==='region'?'REGION':'COUNTRY'}</span>${h(r.name)}</span><span class="s">${h(r.sub)}${r.t==='country'&&S.revealed.has(r.iso)?' · scratched':''}</span></button>`).join('')+tip+st}
 function bindRes(box,list,fn){box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>fn(list[+b.dataset.i]))}
 function goTo(r){if(r.t==='region'){openRegion(r.code);fitBox(S.regions.get(r.code)?.bb);return}if(r.t==='country'){openCountry(r.iso);fly(r.iso)}else{openCountry(r.c[2],r.c[0]);map.flyTo({center:[r.c[4],r.c[5]],zoom:Math.max(map.getZoom(),7),duration:RM?0:1600})}}
 {const ws=$('#ws'),wr=$('#wr');let L=[];
