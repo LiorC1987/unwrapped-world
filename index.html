@@ -326,8 +326,12 @@ const $=s=>document.querySelector(s);
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
-const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const FOLD={'ø':'o','Ø':'O','æ':'ae','Æ':'Ae','œ':'oe','Œ':'Oe','ß':'ss','ł':'l','Ł':'L','đ':'d','Đ':'D','ð':'d','Ð':'D','þ':'th','Þ':'Th','ı':'i'};
+const norm=s=>String(s||'').replace(/[øØæÆœŒßłŁđĐðÐþÞı]/g,c=>FOLD[c]).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const key=s=>norm(s).replace(/[^a-z0-9]/g,'');
+/* second spelling for search: Århus→aarhus, Malmö→malmoe, Zürich→zuerich, Køge→koege */
+const key2=s=>key(String(s||'').toLowerCase().replace(/å/g,'aa').replace(/[äæ]/g,'ae').replace(/[öø]/g,'oe').replace(/ü/g,'ue'));
+const altKey=x=>x[6]?key(x[6]):'',k2Of=x=>{const a=key2(x[1]);if(a!==x.k)return a;if(x[6]){const b=key2(x[6]);if(b!==x.ak)return b}return ''};
 
 /* ---------- reference data ---------- */
 const CATS=[
@@ -383,7 +387,7 @@ function nearestCity(lon,lat,max=40){let best=null,bd=max;for(const c of S.citie
 
 /* ---------- world search: countries and cities together ---------- */
 function loadTowns(){if(S.townsP)return S.townsP;S.townsLoading=true;
-  S.townsP=fetch('towns.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(t=>{for(const x of t){x.k=key(x[1]);x.ak=x[6]?key(x[6]):'';S.city.set(x[0],x)}
+  S.townsP=fetch('towns.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(t=>{for(const x of t){x.k=key(x[1]);x.ak=altKey(x);x.k2=k2Of(x);S.city.set(x[0],x)}
     S.cities=S.cities.concat(t);S.cityReg.clear();S.townsLoading=false;S.rerunSearch();for(const id of ['cq','aq','rq'])document.getElementById(id)?.dispatchEvent(new Event('input'))})
     .catch(()=>{S.townsLoading=false;S.townsP=null});return S.townsP}
 document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches('#ws,#cq,#aq,#rq,#q'))loadTowns()});
@@ -403,10 +407,10 @@ function searchIn(q,n,cc){const k=key(q);if(k.length<2)return[];const out=[],see
   const inC=c=>!cc||c===cc,city=c=>add({t:'city',c,name:c[1],sub:cName(c[2])});
   if(!cc)[...S.meta.values()].filter(m=>m.k.startsWith(k)||m.iso.toLowerCase()===k).sort((a,b)=>((b.k===k)-(a.k===k))||a.name.length-b.name.length).forEach(m=>add({t:'country',iso:m.iso,name:m.name,sub:m.cont}));
   /* exact names first, so a small town called exactly what you typed beats bigger places that merely start with it */
-  for(const c of S.cities){if(out.length>=n)break;if((c.k===k||c.ak===k)&&inC(c[2]))city(c)}
-  for(const r of S.regions.values()){if(out.length>=n)break;if(r.k===k&&inC(r.cc))add({t:'region',code:r.code,name:r.name,sub:cName(r.cc)})}
-  for(const r of S.regions.values()){if(out.length>=n)break;if(r.k.startsWith(k)&&inC(r.cc))add({t:'region',code:r.code,name:r.name,sub:cName(r.cc)})}
-  for(const c of S.cities){if(out.length>=n)break;if((c.k.startsWith(k)||(c.ak&&c.ak.startsWith(k)))&&inC(c[2]))city(c)}
+  for(const c of S.cities){if(out.length>=n)break;if((c.k===k||c.ak===k||c.k2===k)&&inC(c[2]))city(c)}
+  for(const r of S.regions.values()){if(out.length>=n)break;if((r.k===k||r.ak===k)&&inC(r.cc))add({t:'region',code:r.code,name:r.name,sub:cName(r.cc)})}
+  for(const r of S.regions.values()){if(out.length>=n)break;if((r.k.startsWith(k)||r.ak.startsWith(k))&&inC(r.cc))add({t:'region',code:r.code,name:r.name,sub:cName(r.cc)})}
+  for(const c of S.cities){if(out.length>=n)break;if((c.k.startsWith(k)||(c.ak&&c.ak.startsWith(k))||(c.k2&&c.k2.startsWith(k)))&&inC(c[2]))city(c)}
   if(out.length<n&&k.length>2){if(!cc)for(const m of S.meta.values())if(m.k.includes(k))add({t:'country',iso:m.iso,name:m.name,sub:m.cont});for(const c of S.cities){if(out.length>=n)break;if(c.k.includes(k)&&inC(c[2]))city(c)}}
   return out.slice(0,n)}
 function resHTML(list,q){const st=S.cities.length&&S.townsLoading&&key(q).length>1?'<div class="note" style="padding:6px 12px">Also searching small towns…</div>':!S.cities.length?`<div class="note" style="padding:6px 12px">${S.citiesErr?'Cities couldn\'t load — reload the page to search cities.':'Cities are still loading…'}</div>`:'';
@@ -745,7 +749,7 @@ function drawLabels(){if(!map){return}
   pool.forEach((e,i)=>{const o=out[i];if(!o){e.style.display='none';return}e.style.display='';if(e.textContent!==o[0].name)e.textContent=o[0].name;e.className=o[0].cls||o[0].k;e.style.transform=o[0].k==='y'?`translate(${o[1].x+8}px,${o[1].y}px) translate(0,-50%)`:o[0].k==='n'?`translate(${o[1].x-4}px,${o[1].y}px) translate(0,-50%)`:`translate(${o[1].x}px,${o[1].y}px) translate(-50%,-50%)`})}
 function addRegions(topo){
   const fc=topojson.feature(topo,topo.objects.regions);
-  for(const f of fc.features){const pr=f.properties;if(!pr.name)pr.name='Other areas of '+cName(pr.cc);S.regions.set(pr.code,{code:pr.code,name:pr.name,cc:pr.cc,g:f.geometry,bb:bbox(f.geometry),k:key(pr.name)});if(!S.rByCC.has(pr.cc))S.rByCC.set(pr.cc,[]);S.rByCC.get(pr.cc).push(pr.code)}
+  for(const f of fc.features){const pr=f.properties;if(!pr.name)pr.name='Other areas of '+cName(pr.cc);S.regions.set(pr.code,{code:pr.code,name:pr.name,cc:pr.cc,g:f.geometry,bb:bbox(f.geometry),k:key(pr.name),ak:key2(pr.name)});if(!S.rByCC.has(pr.cc))S.rByCC.set(pr.cc,[]);S.rByCC.get(pr.cc).push(pr.code)}
   rCache.clear();
   map.addSource('r',{type:'geojson',data:{type:'FeatureCollection',features:fc.features.map(f=>({type:'Feature',properties:{code:f.properties.code,name:f.properties.name,cc:f.properties.cc},geometry:f.geometry}))},promoteId:'code'});
   map.addSource('rl',{type:'geojson',data:{type:'FeatureCollection',features:fc.features.map(f=>({type:'Feature',properties:{code:f.properties.code},geometry:outline(f.geometry)}))},promoteId:'code'});
@@ -1618,7 +1622,7 @@ addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(S.mode==='pick'){S.
     for(const m of meta)S.meta.set(m[0],{iso:m[0],name:m[1],cont:m[2],area:m[3],un:m[4],lon:m[5],lat:m[6],k:key(m[1])});
     await initMap(topo);
     const st=initStore();
-    const lc=()=>load('cities.json').then(c=>{for(const x of c){x.k=key(x[1]);x.ak=x[6]?key(x[6]):'';S.city.set(x[0],x)}S.cities=c;render();S.rerunSearch();document.querySelector('#cq')?.dispatchEvent(new Event('input'))});
+    const lc=()=>load('cities.json').then(c=>{for(const x of c){x.k=key(x[1]);x.ak=altKey(x);x.k2=k2Of(x);S.city.set(x[0],x)}S.cities=c;render();S.rerunSearch();document.querySelector('#cq')?.dispatchEvent(new Event('input'))});
     lc().catch(()=>new Promise(r=>setTimeout(r,2000)).then(lc)).catch(()=>{S.citiesErr=true;S.rerunSearch()});
     const lr=()=>load('regions.json').then(addRegions);lr().catch(()=>new Promise(r=>setTimeout(r,2000)).then(lr)).catch(()=>{});
     $('#load').style.opacity=0;setTimeout(()=>$('#load').remove(),650);
